@@ -12,6 +12,7 @@ import type {
 } from "n8n-workflow";
 import { selectedId } from "../Voicely/v2/transport";
 import { automationRequest } from "./transport";
+import { checkPlatformEndpoint, platformProperties, receivePlatformEvent } from "./platform";
 import { hookOption } from "../Voicely/v2/options";
 type Registration = {
   id: string;
@@ -54,7 +55,8 @@ export class VoicelyAgentsTrigger implements INodeType {
     name: "voicelyAgentsTrigger",
     icon: { light: "file:voicely.svg", dark: "file:voicely.svg" },
     group: ["trigger"],
-    version: 1,
+    version: [1, 2],
+    defaultVersion: 1,
     subtitle: "Call events",
     description: "Receive signed Voicely call and setup events",
     defaults: { name: "Voicely Agents Trigger" },
@@ -74,6 +76,7 @@ export class VoicelyAgentsTrigger implements INodeType {
       {
         displayName: "Agent",
         name: "agent",
+        displayOptions: { show: { "@version": [1] } },
         type: "resourceLocator",
         default: { mode: "list", value: "" },
         required: true,
@@ -113,6 +116,7 @@ export class VoicelyAgentsTrigger implements INodeType {
           },
         ],
       },
+      ...platformProperties,
     ],
   };
   methods = {
@@ -151,6 +155,7 @@ export class VoicelyAgentsTrigger implements INodeType {
   webhookMethods = {
     default: {
       async checkExists(this: IHookFunctions): Promise<boolean> {
+        if (this.getNode().typeVersion === 2) return checkPlatformEndpoint(this);
         const old = registration(this);
         if (!old) return false;
         const remote = await automationRequest(
@@ -184,6 +189,13 @@ export class VoicelyAgentsTrigger implements INodeType {
         return true;
       },
       async create(this: IHookFunctions): Promise<boolean> {
+        if (this.getNode().typeVersion === 2) {
+          if (await checkPlatformEndpoint(this)) return true;
+          throw new NodeOperationError(
+            this.getNode(),
+            "Configure the active Voicely endpoint with this webhook URL and all selected events",
+          );
+        }
         const destination = this.getNodeWebhookUrl("default");
         if (
           typeof destination !== "string" ||
@@ -238,6 +250,7 @@ export class VoicelyAgentsTrigger implements INodeType {
         return true;
       },
       async delete(this: IHookFunctions): Promise<boolean> {
+        if (this.getNode().typeVersion === 2) return true;
         const old = registration(this);
         if (!old) return true;
         const remote = await automationRequest(
@@ -263,6 +276,7 @@ export class VoicelyAgentsTrigger implements INodeType {
     },
   };
   async webhook(this: IWebhookFunctions): Promise<IWebhookResponseData> {
+    if (this.getNode().typeVersion === 2) return receivePlatformEvent(this);
     const refuse = (status: number, code: string) => {
       this.getResponseObject().status(status).json({ code });
       return { noWebhookResponse: true };

@@ -1,0 +1,73 @@
+{
+  "name": "Voicely Test Call Workflow 0.3.0",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d87ce001-b386-56e7-bda5-d797357c1fa4",
+      "name": "Run Test Call"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    \"json\": {\n      \"fixture\": \"lookupFound\",\n      \"synthetic\": true\n    }\n  },\n  {\n    \"json\": {\n      \"fixture\": \"lookupMissing\",\n      \"synthetic\": true\n    }\n  },\n  {\n    \"json\": {\n      \"fixture\": \"lookupMalformed\",\n      \"synthetic\": true\n    }\n  },\n  {\n    \"json\": {\n      \"fixture\": \"verifyPassed\",\n      \"synthetic\": true\n    }\n  },\n  {\n    \"json\": {\n      \"fixture\": \"verifyDenied\",\n      \"synthetic\": true\n    }\n  },\n  {\n    \"json\": {\n      \"fixture\": \"ended\",\n      \"synthetic\": true\n    }\n  },\n  {\n    \"json\": {\n      \"fixture\": \"recording\",\n      \"synthetic\": true\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "87a2a8cb-a074-5204-b2ae-6f0596b96a8f",
+      "name": "Synthetic Call Fixtures"
+    },
+    {
+      "parameters": {
+        "resource": "sipWebhook",
+        "operation": "simulate",
+        "fixture": "={{ $json.fixture }}"
+      },
+      "type": "@voicelystudio/n8n-nodes-voicely.voicely",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "id": "a8943b8a-a8a0-59ac-b2b1-bfb93b427901",
+      "name": "Test Call Workflow"
+    }
+  ],
+  "connections": {
+    "Run Test Call": {
+      "main": [
+        [
+          {
+            "node": "Synthetic Call Fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synthetic Call Fixtures": {
+      "main": [
+        [
+          {
+            "node": "Test Call Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

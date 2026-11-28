@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Add opt-in Agents Trigger v2 for signed SIP, Website Calling and Suite platform events with agent, called-number and direction filters. Call Connected reports the SIP answer.
+- Add Studio SIP call history and outbound acceptance with a required stable operation key, asynchronous transcription, account usage and scoped webhook operations.
+- Add signed SIP request verification, typed lookup and verification replies, and a local synthetic Test Call Workflow.
+- Reuse approved saved voice profiles for HTTP generation and conversion. Preserve existing Studio versions, credential names and legacy Trigger workflows.
+- Include inactive DemoMart and DemoCare templates with separate synchronous and lifecycle entry points.
+
 ## 0.2.1 (2026-11-04): review corrections and workflow improvements
 
 - Add explicit API-consistent `/v2` TTS selection and streaming metadata while preserving original `/v1` Suite mappings and saved Legacy Model keys.

@@ -17,3 +17,7 @@ evidence/
 *-20[0-9][0-9][0-9][0-9][0-9][0-9]T[0-9]*Z/
 *.log
 *.log.gz
+
+/CLAUDE.md
+/AGENTS.md
+/.agents/

@@ -25,9 +25,9 @@ test('packed manifest has one regular node and one trigger, no standalone Agents
   assert.equal(require('../nodes/Voicely/Voicely.node.json').nodeVersion,'1.0');
   assert.deepEqual(Object.keys(new Voicely().nodeVersions).map(Number),[1,2]);
 });
-test('all nine Studio resources have exactly one operation selector and the correct credentials', () => {
+test('each legacy Studio resource retains one operation selector and the correct credentials', () => {
   const expected=['agent','call','delivery','language','model','speech','subscription','tool','voice'];
-  assert.deepEqual(properties.find(p=>p.name==='resource').options.map(p=>p.value),expected);
+  assert.deepEqual(properties.find(p=>p.name==='resource').options.map(p=>p.value).filter(value=>expected.includes(value)),expected);
   for(const resource of expected){
     const p={resource,operation:'getAll',returnAll:false};
     assert.equal(properties.filter(f=>f.name==='operation'&&visible(p,f)).length,1,resource);
@@ -55,7 +55,9 @@ test('optional Studio and Trigger parameters live in collections, including all 
     assert.equal(properties.some(p=>p.name===key),false,key);assert.ok(options.some(p=>p.name===key),key);
   }
   assert.equal(properties.some(p=>p.name==='speechTransport'),false);assert.equal(options.some(p=>p.name==='speechTransport'),false);
-  assert.deepEqual(trigger.description.properties.map(p=>p.name),['agent','options']);
+  const legacyTriggerProperties = trigger.description.properties.filter(property =>
+    NodeHelpers.displayParameter({}, property, {parameters:{}, typeVersion:1}));
+  assert.deepEqual(legacyTriggerProperties.map(p=>p.name),['agent','options']);
   assert.deepEqual(trigger.description.properties[1].options.map(p=>p.name),['includeSynthetic','requestTimeoutMs']);
 });
 test('new Options override legacy values including false, zero and empty identity; omitted values keep saved expressions through n8n getter',()=>{

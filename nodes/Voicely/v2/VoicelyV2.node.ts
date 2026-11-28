@@ -11,6 +11,10 @@ import type {
 } from 'n8n-workflow';
 import { properties } from './properties';
 import { automationResourceIds, executeAutomation } from './automation';
+import { executeV03 } from './v03';
+import { newResources, voiceOperations } from './v03Properties';
+import { ContractError } from './sipWebhook';
+
 import { executionOption } from './options';
 import {
 	catalogOptions,
@@ -66,6 +70,20 @@ function listPage(body: unknown): {
 		next: page.next_cursor as string | null,
 	};
 }
+async function paidVoice(
+	context: IExecuteFunctions,
+	index: number,
+	owned: boolean,
+	timeout: number,
+): Promise<string> {
+	const id = selectedId(context.getNodeParameter(owned ? 'savedProfile' : 'voice', index));
+	if (owned) {
+		const profile = asObject((await request(context, '/v1/voices/' + encodeURIComponent(id), { timeout })).body);
+		if (profile.voice_id !== id || profile.category !== 'cloned')
+			selectionIssue('Select an approved saved voice profile owned by this Voicely account.');
+	}
+	return id;
+}
 function optionsOf(value: unknown): IDataObject {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('options_invalid');
 	return value as IDataObject;
@@ -90,6 +108,8 @@ function speechSettings(parameters: IDataObject, operation: string): unknown {
 	return { ...values, style: strength };
 }
 
+const syntheticProfileMessage = 'Saved voice profiles are unavailable for synthetic workflow data.';
+
 export class VoicelyV2 implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Voicely Studio',
@@ -108,19 +128,44 @@ export class VoicelyV2 implements INodeType {
 				name: 'voicelySuiteApi',
 				required: true,
 				displayOptions: {
-					show: { resource: ['language', 'model', 'speech', 'voice'] },
+					show: { resource: ['account', 'language', 'model', 'sipCall', 'speech', 'sttJob', 'voice', 'webhookEndpoint'] },
 				},
 			},
 			{
 				name: 'voicelyAutomationApi',
 				required: true,
-				displayOptions: { show: { resource: automationResourceIds } },
+				displayOptions: { show: { resource: ['sipWebhook'], operation: ['verify'] } },
+			},
+			{
+				name: 'voicelyAutomationApi',
+				required: true,
+				displayOptions: { show: { resource: ['agent', 'call', 'delivery', 'subscription', 'tool'] } },
 			},
 		],
 		properties,
 	};
 	methods = {
 		listSearch: {
+			async savedProfiles(
+				this: ILoadOptionsFunctions, filter?: string, paginationToken?: string,
+			): Promise<INodeListSearchResult> {
+				const operation = String(this.getNodeParameter('operation', 'textToSpeech'));
+				const scope = operationScope(operation);
+				const { id, contract } = speechModel(optionsOf(this.getNodeParameter('additionalOptions', {}) ?? {}));
+				if (!scope || !voiceOperations.includes(operation) || contract)
+					selectionIssue('Choose a Suite speech model to discover compatible saved profiles.');
+				const query = new URLSearchParams({ operation: scope });
+				if (id) query.set('model_id', id);
+				if (paginationToken) query.set('after', paginationToken);
+				const page = listPage((await request(this, '/v1/voices?' + query)).body);
+				const needle = filter?.toLowerCase() ?? '';
+				return {
+					results: page.voices.filter((profile) => typeof profile.voice_id === 'string' &&
+						[String(profile.name), profile.voice_id].some((value) => value.toLowerCase().includes(needle)))
+						.map((profile) => ({ name: String(profile.name), value: String(profile.voice_id) })),
+					...(page.next ? { paginationToken: page.next } : {}),
+				};
+			},
 			async getVoices(
 				this: ILoadOptionsFunctions,
 				filter?: string,
@@ -264,10 +309,16 @@ export class VoicelyV2 implements INodeType {
 			output: INodeExecutionData[] = [];
 		for (let index = 0; index < input.length; index++) {
 			let operationId: string | undefined,
-				usingWs = false;
+				usingWs = false,
+				newOperation = false;
 			try {
 				const resource = String(this.getNodeParameter('resource', index)),
 					operation = String(this.getNodeParameter('operation', index));
+				newOperation = newResources.includes(resource);
+				if (newOperation) {
+					output.push({ json: await executeV03(this, index, resource, operation), pairedItem: { item: index } });
+					continue;
+				}
 				const timeout = Number(executionOption(this, index, 'requestTimeoutMs', 0));
 				if (!Number.isSafeInteger(timeout) || timeout < 0) throw Error('timeout_invalid');
 				if (resource === 'model' && operation === 'getAll') {
@@ -435,6 +486,12 @@ export class VoicelyV2 implements INodeType {
 					const selected = speechModel(parameters),
 						model = selected.id,
 						language = speechLanguage(parameters);
+					const owned = voiceOperations.includes(operation) &&
+						this.getNodeParameter('voiceSource', index, 'existing') === 'owned';
+					if (owned && (selected.contract || executionOption(this, index, 'speechTransport', 'http') !== 'http'))
+						selectionIssue('Saved voice profiles use HTTP and the Suite speech model. Clear the stock Model or choose Legacy Model.');
+					if (owned && item.json.synthetic === true)
+						throw new NodeOperationError(this.getNode(), syntheticProfileMessage, { itemIndex: index });
 					if (operation !== 'textToSpeech') customStyle(parameters, operation, 'http');
 					if (selected.contract && operation !== 'textToSpeech')
 						selectionIssue(
@@ -454,7 +511,7 @@ export class VoicelyV2 implements INodeType {
 								String(executionOption(this, index, 'speechTransport', 'http')),
 							);
 						if (!text.trim()) throw Error('speech_text_required');
-						const id = selectedId(this.getNodeParameter('voice', index));
+						const id = await paidVoice(this, index, owned, timeout);
 						route =
 							(selected.contract ? '/v2/text-to-speech/' : '/v1/text-to-speech/') +
 							encodeURIComponent(id) +
@@ -496,7 +553,7 @@ export class VoicelyV2 implements INodeType {
 							route = '/v1/speech-to-text';
 							format = undefined;
 						} else {
-							const id = selectedId(this.getNodeParameter('voice', index));
+							const id = await paidVoice(this, index, owned, timeout);
 							route =
 								'/v1/speech-to-speech/' +
 								encodeURIComponent(id) +
@@ -574,7 +631,10 @@ export class VoicelyV2 implements INodeType {
 				} else output.push({ json: asObject(reply.body), pairedItem });
 			} catch (cause) {
 				const selectionError =
-					cause instanceof CatalogSelectionError ? cause.message : sttResponseMessage(cause);
+					cause instanceof CatalogSelectionError || cause instanceof ContractError ||
+					(cause instanceof NodeOperationError && (newOperation ||
+						cause.message === syntheticProfileMessage))
+						? cause.message : sttResponseMessage(cause);
 				const error = new NodeOperationError(
 					this.getNode(),
 					selectionError ?? 'Voicely operation could not complete',

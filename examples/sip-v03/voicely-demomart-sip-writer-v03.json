@@ -1,0 +1,2469 @@
+{
+  "name": "DemoMart SIP Writer for Voicely 0.3.0",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"voicelyPolicy\": {\n    \"storage\": \"both\",\n    \"ordersTableId\": \"SELECT_DEMOMART_ORDERS_TABLE_ID\",\n    \"ticketsTableId\": \"SELECT_DEMOMART_TICKETS_TABLE_ID\",\n    \"callsTableId\": \"SELECT_DEMOMART_CALLS_TABLE_ID\",\n    \"sheets\": {\n      \"documentId\": \"SELECT_GOOGLE_SPREADSHEET_ID\",\n      \"ordersSheet\": \"orders\",\n      \"ticketsSheet\": \"tickets\",\n      \"callsSheet\": \"calls\"\n    },\n    \"ticketBase\": 5000,\n    \"contextBytes\": 480,\n    \"lookupFields\": {\n      \"order_id\": \"string\",\n      \"status\": \"string\",\n      \"expected_delivery\": \"string\",\n      \"revised_delivery\": \"string\",\n      \"delivered_on\": \"string\"\n    },\n    \"lookupResponseBytes\": 8192,\n    \"writerScope\": \"SET_UNIQUE_DEMOMART_SCOPE\",\n    \"writerWorkflowId\": \"SELECT_DEMOMART_WRITER_WORKFLOW_ID\"\n  }\n}",
+        "includeOtherFields": true,
+        "options": {
+          "stripBinary": false
+        }
+      },
+      "id": "8a0632ff-7f3a-4573-9755-a24a37548c97",
+      "name": "DemoMart Policy",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({ event: $json.event ?? $json }) }}",
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "a8054768-57ac-4893-9155-59259d5feee5",
+      "name": "Accept Voicely Event",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -60,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e583e965-a692-464b-92ac-1ab3650f54ff",
+              "leftValue": "={{ (() => { const event = $('Accept Voicely Event').first().json.event; return (event.type === 'calling.call.completed' && (event.data.channel === 'sip' || !!Object.keys(event.data.lead?.data ?? {}).length)) || (event.type === 'telephony.call.ended' && !!Object.keys(event.data.lead?.data ?? {}).length); })() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "65d43914-7e06-43a7-94f2-dd0f66dc5ddd",
+      "name": "Is call completed (lead)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all();"
+      },
+      "id": "ce6fc2f0-4a7e-4ee7-b21a-ebaa3780275b",
+      "name": "Collect Tickets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ee4f50ed-2b4d-4757-8c1e-4d19dbd57fde",
+              "leftValue": "={{ $('DemoMart Policy').first().json.voicelyPolicy.storage !== 'sheets' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2998762b-d6ae-463e-9ad5-4f14177220c4",
+      "name": "Read Tickets after Call: Data Table?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1060,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.ticketsTableId }}",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      },
+      "id": "50b2e598-8b77-4306-8e1e-36aa6464a2cc",
+      "name": "Read Tickets after Call (Data Table)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1290,
+        -90
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.documentId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.ticketsSheet }}",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "cf56957b-871f-4ddb-8b2d-f92571296c60",
+      "name": "Read Tickets after Call (Sheet)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1290,
+        90
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e4406d2d-1169-4c1e-9f2c-b939eac68be8",
+              "leftValue": "={{ $('DemoMart Policy').first().json.voicelyPolicy.storage !== 'sheets' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "89eaa1c7-3412-4477-9c60-62cab1c865a8",
+      "name": "Read Orders after Call: Data Table?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1750,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.ordersTableId }}",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": []
+        },
+        "limit": 5000
+      },
+      "id": "3d906ab2-f879-4485-a0b5-9c7f52bf59ad",
+      "name": "Read Orders after Call (Data Table)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        -90
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.documentId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.ordersSheet }}",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "b8713466-9c4e-4f3c-89ed-c5ba90adb8a1",
+      "name": "Read Orders after Call (Sheet)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1980,
+        90
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const ev=$('Accept Voicely Event').first().json.event,pol=$('DemoMart Policy').first().json.voicelyPolicy;\nconst S=v=>v===undefined||v===null?'':String(v).trim();\n// Voicely extracted the agent's lead_fields after the call. The ticket carries the order's CURRENT status from the store.\nconst tickets=$('Collect Tickets').all().map(i=>i.json).filter(t=>t&&S(t.ticket_id));\nconst orders=$input.all().map(i=>i.json).filter(o=>o&&S(o.order_id));\nconst callId=S(ev.data.call_id);\nif(!callId)throw Error('sip_call_id_required');\nconst existing=tickets.find(t=>S(t.call_id)===callId);\nif(existing&&S(existing.status)!=='reserved')return [{json:{httpStatus:200,reply:{received:true,replay:true},action:pol.storage==='both'?(S(existing.verification)==='caller_id'?'mirrorReservation':'mirror'):'none',ticket:existing}}];\nconst lead=ev.data.lead||{},d=lead.data||{},f=k=>S(d[k]);\n// Ring happens before call admission. The lead carries the spoken reservation reference.\nconst refRaw=f('reference').toUpperCase().replace(/[\\s_.\\-]+/g,''),refM=/^CS(\\d{4,})$/.exec(refRaw),ref=refM?'CS-'+refM[1]:f('reference').toUpperCase();\nconst resolved=$('Resolve Ticket Reservation').first().json;\nconst matched=tickets.find(t=>S(t.ticket_id)===ref);\nconst reserved=matched?(S(matched.status)==='reserved'?matched:null):resolved.reservation;\nconst oidRaw=f('order_id').toUpperCase().replace(/[\\s_.\\-]+/g,''),oidM=/^(?:DM)?(\\d{4})$/.exec(oidRaw),oid=oidM?'DM-'+oidM[1]:f('order_id').toUpperCase(),order=orders.find(o=>S(o.order_id)===oid);\nconst cats=['delivery_status_inquiry','delivered_not_received','verification_assistance','delivery_overdue','missing_order_payment','general_support'];\nconst category=cats.includes(f('issue_category'))?f('issue_category'):'general_support';\nconst ticket={ticket_id:reserved?S(reserved.ticket_id):resolved.ticket_id,operation_id:reserved&&S(reserved.operation_id).startsWith('ring:')?S(reserved.operation_id):ev.id,call_id:callId,channel:'sip',\n  caller_number:reserved?S(reserved.caller_number):'',caller_name:f('caller_name')||(reserved?S(reserved.caller_name):''),category,order_id:oid,\n  order_status:order?S(order.status):(oid?'not_found':''),summary:f('issue_summary')||f('next_step')||'Phone call: see recording',\n  priority:['delivered_not_received','delivery_overdue','missing_order_payment'].includes(category)?'high':'normal',requested_deadline:f('requested_deadline'),\n  contact_email:/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(f('contact_email'))?f('contact_email'):'',verification:reserved?'caller_id':'none',status:'open',created_at:reserved?S(reserved.created_at):ev.created_at};\nreturn [{json:{action:reserved?'update':'insert',ticket,httpStatus:200,reply:{received:true,ticket_id:ticket.ticket_id}}}];"
+      },
+      "id": "2592750c-3114-4de2-84d9-bbf12ec389c5",
+      "name": "Build Ticket from Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2210,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "182fcc43-6645-4835-9336-5a6d63e2a6f6",
+              "leftValue": "={{ ['update', 'mirrorReservation'].includes($json.action) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b9e3381d-98e9-4889-aaf3-001c7ec1876b",
+      "name": "Complete reserved ticket?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Delivery is acknowledged only after the primary store write finished (Voicely retries a non-2xx).\nreturn [{json:$('Build Ticket from Lead').first().json}];"
+      },
+      "id": "474a80ed-504a-48ca-a542-1062921f8433",
+      "name": "Ticket Filed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3590,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5487e22c-00d6-4a6b-a7eb-a52fe7adf6ac",
+              "leftValue": "={{ $json.action !== 'mirrorReservation' && $('DemoMart Policy').first().json.voicelyPolicy.storage !== 'sheets' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0fc7a38c-c3f4-48cc-b5fa-c78c9a600b91",
+      "name": "Complete Ticket: Data Table?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2670,
+        -150
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.ticketsTableId }}",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Build Ticket from Lead').first().json.ticket.ticket_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Build Ticket from Lead').first().json.ticket.ticket_id }}",
+            "operation_id": "={{ $('Build Ticket from Lead').first().json.ticket.operation_id }}",
+            "call_id": "={{ $('Build Ticket from Lead').first().json.ticket.call_id }}",
+            "channel": "={{ $('Build Ticket from Lead').first().json.ticket.channel }}",
+            "caller_number": "={{ $('Build Ticket from Lead').first().json.ticket.caller_number }}",
+            "caller_name": "={{ $('Build Ticket from Lead').first().json.ticket.caller_name }}",
+            "category": "={{ $('Build Ticket from Lead').first().json.ticket.category }}",
+            "order_id": "={{ $('Build Ticket from Lead').first().json.ticket.order_id }}",
+            "order_status": "={{ $('Build Ticket from Lead').first().json.ticket.order_status }}",
+            "summary": "={{ $('Build Ticket from Lead').first().json.ticket.summary }}",
+            "priority": "={{ $('Build Ticket from Lead').first().json.ticket.priority }}",
+            "requested_deadline": "={{ $('Build Ticket from Lead').first().json.ticket.requested_deadline }}",
+            "contact_email": "={{ $('Build Ticket from Lead').first().json.ticket.contact_email }}",
+            "verification": "={{ $('Build Ticket from Lead').first().json.ticket.verification }}",
+            "status": "={{ $('Build Ticket from Lead').first().json.ticket.status }}",
+            "created_at": "={{ $('Build Ticket from Lead').first().json.ticket.created_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "operation_id",
+              "displayName": "operation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "call_id",
+              "displayName": "call_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "caller_number",
+              "displayName": "caller_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "caller_name",
+              "displayName": "caller_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "order_id",
+              "displayName": "order_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "order_status",
+              "displayName": "order_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "requested_deadline",
+              "displayName": "requested_deadline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "contact_email",
+              "displayName": "contact_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "verification",
+              "displayName": "verification",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "9e4f92d9-6e14-40a8-a8d2-369981e41f74",
+      "name": "Complete Ticket (Data Table)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2900,
+        -230
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cf44f4a9-4b50-4ac9-a0db-5f154bde340c",
+              "leftValue": "={{ $('DemoMart Policy').first().json.voicelyPolicy.storage === 'both' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fdbbc979-00e2-49e6-b2c4-268e5a80251f",
+      "name": "Complete Ticket: mirror to Sheet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3130,
+        -230
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.documentId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.ticketsSheet }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Build Ticket from Lead').first().json.ticket.ticket_id }}",
+            "operation_id": "={{ $('Build Ticket from Lead').first().json.ticket.operation_id }}",
+            "call_id": "={{ $('Build Ticket from Lead').first().json.ticket.call_id }}",
+            "channel": "={{ $('Build Ticket from Lead').first().json.ticket.channel }}",
+            "caller_number": "={{ $('Build Ticket from Lead').first().json.ticket.caller_number }}",
+            "caller_name": "={{ $('Build Ticket from Lead').first().json.ticket.caller_name }}",
+            "category": "={{ $('Build Ticket from Lead').first().json.ticket.category }}",
+            "order_id": "={{ $('Build Ticket from Lead').first().json.ticket.order_id }}",
+            "order_status": "={{ $('Build Ticket from Lead').first().json.ticket.order_status }}",
+            "summary": "={{ $('Build Ticket from Lead').first().json.ticket.summary }}",
+            "priority": "={{ $('Build Ticket from Lead').first().json.ticket.priority }}",
+            "requested_deadline": "={{ $('Build Ticket from Lead').first().json.ticket.requested_deadline }}",
+            "contact_email": "={{ $('Build Ticket from Lead').first().json.ticket.contact_email }}",
+            "verification": "={{ $('Build Ticket from Lead').first().json.ticket.verification }}",
+            "status": "={{ $('Build Ticket from Lead').first().json.ticket.status }}",
+            "created_at": "={{ $('Build Ticket from Lead').first().json.ticket.created_at }}"
+          },
+          "matchingColumns": [
+            "ticket_id"
+          ],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "operation_id",
+              "displayName": "operation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "call_id",
+              "displayName": "call_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "caller_number",
+              "displayName": "caller_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "caller_name",
+              "displayName": "caller_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "order_id",
+              "displayName": "order_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "order_status",
+              "displayName": "order_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "requested_deadline",
+              "displayName": "requested_deadline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "contact_email",
+              "displayName": "contact_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "verification",
+              "displayName": "verification",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "useAppend": true
+        }
+      },
+      "id": "6de0d18a-ea99-4e80-9a89-ab25a1e659c3",
+      "name": "Complete Ticket (Sheet)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3360,
+        -90
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5360c4bf-ed31-4740-8369-e2782696d261",
+              "leftValue": "={{ ['insert', 'mirror'].includes($json.action) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "99ceadef-f54c-422e-9af6-4ebaf6ddbf88",
+      "name": "New ticket needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2670,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3c4814e2-8fd2-4538-bbb0-8c6e71283eaa",
+              "leftValue": "={{ $json.action !== 'mirror' && $('DemoMart Policy').first().json.voicelyPolicy.storage !== 'sheets' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "674e49c7-5432-4779-b0a0-19a4b6994580",
+      "name": "Create Ticket: Data Table?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2900,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.ticketsTableId }}",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Build Ticket from Lead').first().json.ticket.ticket_id }}",
+            "operation_id": "={{ $('Build Ticket from Lead').first().json.ticket.operation_id }}",
+            "call_id": "={{ $('Build Ticket from Lead').first().json.ticket.call_id }}",
+            "channel": "={{ $('Build Ticket from Lead').first().json.ticket.channel }}",
+            "caller_number": "={{ $('Build Ticket from Lead').first().json.ticket.caller_number }}",
+            "caller_name": "={{ $('Build Ticket from Lead').first().json.ticket.caller_name }}",
+            "category": "={{ $('Build Ticket from Lead').first().json.ticket.category }}",
+            "order_id": "={{ $('Build Ticket from Lead').first().json.ticket.order_id }}",
+            "order_status": "={{ $('Build Ticket from Lead').first().json.ticket.order_status }}",
+            "summary": "={{ $('Build Ticket from Lead').first().json.ticket.summary }}",
+            "priority": "={{ $('Build Ticket from Lead').first().json.ticket.priority }}",
+            "requested_deadline": "={{ $('Build Ticket from Lead').first().json.ticket.requested_deadline }}",
+            "contact_email": "={{ $('Build Ticket from Lead').first().json.ticket.contact_email }}",
+            "verification": "={{ $('Build Ticket from Lead').first().json.ticket.verification }}",
+            "status": "={{ $('Build Ticket from Lead').first().json.ticket.status }}",
+            "created_at": "={{ $('Build Ticket from Lead').first().json.ticket.created_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "operation_id",
+              "displayName": "operation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "call_id",
+              "displayName": "call_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "caller_number",
+              "displayName": "caller_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "caller_name",
+              "displayName": "caller_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "order_id",
+              "displayName": "order_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "order_status",
+              "displayName": "order_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "requested_deadline",
+              "displayName": "requested_deadline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "contact_email",
+              "displayName": "contact_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "verification",
+              "displayName": "verification",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {},
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "call_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Build Ticket from Lead').first().json.ticket.call_id }}"
+            }
+          ]
+        }
+      },
+      "id": "16338760-ca81-4aa0-a90e-43849ddc78ca",
+      "name": "Create Ticket (Data Table)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3130,
+        70
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c616aaaa-c26f-4a23-96e5-e2aea5ea514a",
+              "leftValue": "={{ $('DemoMart Policy').first().json.voicelyPolicy.storage === 'both' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5f8ea48e-bb8c-42ad-8aeb-c6da7abbd265",
+      "name": "Create Ticket: mirror to Sheet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3360,
+        70
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.documentId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.ticketsSheet }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Build Ticket from Lead').first().json.ticket.ticket_id }}",
+            "operation_id": "={{ $('Build Ticket from Lead').first().json.ticket.operation_id }}",
+            "call_id": "={{ $('Build Ticket from Lead').first().json.ticket.call_id }}",
+            "channel": "={{ $('Build Ticket from Lead').first().json.ticket.channel }}",
+            "caller_number": "={{ $('Build Ticket from Lead').first().json.ticket.caller_number }}",
+            "caller_name": "={{ $('Build Ticket from Lead').first().json.ticket.caller_name }}",
+            "category": "={{ $('Build Ticket from Lead').first().json.ticket.category }}",
+            "order_id": "={{ $('Build Ticket from Lead').first().json.ticket.order_id }}",
+            "order_status": "={{ $('Build Ticket from Lead').first().json.ticket.order_status }}",
+            "summary": "={{ $('Build Ticket from Lead').first().json.ticket.summary }}",
+            "priority": "={{ $('Build Ticket from Lead').first().json.ticket.priority }}",
+            "requested_deadline": "={{ $('Build Ticket from Lead').first().json.ticket.requested_deadline }}",
+            "contact_email": "={{ $('Build Ticket from Lead').first().json.ticket.contact_email }}",
+            "verification": "={{ $('Build Ticket from Lead').first().json.ticket.verification }}",
+            "status": "={{ $('Build Ticket from Lead').first().json.ticket.status }}",
+            "created_at": "={{ $('Build Ticket from Lead').first().json.ticket.created_at }}"
+          },
+          "matchingColumns": [
+            "call_id"
+          ],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "operation_id",
+              "displayName": "operation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "call_id",
+              "displayName": "call_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "caller_number",
+              "displayName": "caller_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "caller_name",
+              "displayName": "caller_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "order_id",
+              "displayName": "order_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "order_status",
+              "displayName": "order_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "requested_deadline",
+              "displayName": "requested_deadline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "contact_email",
+              "displayName": "contact_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "verification",
+              "displayName": "verification",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "useAppend": true
+        }
+      },
+      "id": "13744732-2893-4100-b289-0e62f54fe04a",
+      "name": "Create Ticket (Sheet)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3360,
+        230
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const ev=$('Accept Voicely Event').first().json.event,pol=$('DemoMart Policy').first().json.voicelyPolicy;\nif(ev.type==='demo.audit')return [{json:{row:ev.data.projected_row,httpStatus:200,reply:{received:true}}}];\nconst S=v=>v===undefined||v===null?'':String(v).trim();\nconst digits=v=>S(v).replace(/[^0-9*]/g,'');\nconst nextTicket=rows=>rows.reduce((m,t)=>{const n=Number((/^CS-(\\d+)$/.exec(S(t.ticket_id))||[])[1]);return Number.isSafeInteger(n)&&n>m?n:m;},pol.ticketBase)+1;\n// One log row per event. Only the signed recording LINK is kept (it expires per your retention); transcript text is not copied.\nconst d=ev.data,rec=d.recording||{};\nconst url=S(rec.caller_url||rec.recording_url||rec.url||'');\nreturn [{json:{row:{event_id:ev.id,event_type:ev.type,call_id:S(d.call_id),agent_id:S(d.agent_id),direction:S(d.direction),status:S(d.status),\n  duration_ms:S(d.duration_ms),recording_url:url,transcript_included:String(d.transcript_included===true),received_at:ev.created_at},httpStatus:200,reply:{received:true}}}];"
+      },
+      "id": "37ec3aae-88c5-4824-b847-34f47111a3f2",
+      "name": "Build Call Log Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        600
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:$('Build Call Log Row').first().json}];"
+      },
+      "id": "2a01b934-4635-4b65-9c5b-4d39e2d64b79",
+      "name": "Call Logged",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2210,
+        600
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e71c7277-a436-414a-a430-92b9b05cd908",
+              "leftValue": "={{ $('DemoMart Policy').first().json.voicelyPolicy.storage !== 'sheets' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "be55462e-1e8e-42a2-bc17-e6b3521820e5",
+      "name": "Log Call Event: Data Table?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1290,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.callsTableId }}",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_id": "={{ $('Build Call Log Row').first().json.row.event_id }}",
+            "event_type": "={{ $('Build Call Log Row').first().json.row.event_type }}",
+            "call_id": "={{ $('Build Call Log Row').first().json.row.call_id }}",
+            "agent_id": "={{ $('Build Call Log Row').first().json.row.agent_id }}",
+            "direction": "={{ $('Build Call Log Row').first().json.row.direction }}",
+            "status": "={{ $('Build Call Log Row').first().json.row.status }}",
+            "duration_ms": "={{ $('Build Call Log Row').first().json.row.duration_ms }}",
+            "recording_url": "={{ $('Build Call Log Row').first().json.row.recording_url }}",
+            "transcript_included": "={{ $('Build Call Log Row').first().json.row.transcript_included }}",
+            "received_at": "={{ $('Build Call Log Row').first().json.row.received_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "call_id",
+              "displayName": "call_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "agent_id",
+              "displayName": "agent_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "direction",
+              "displayName": "direction",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "duration_ms",
+              "displayName": "duration_ms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recording_url",
+              "displayName": "recording_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "transcript_included",
+              "displayName": "transcript_included",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {},
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "event_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Build Call Log Row').first().json.row.event_id }}"
+            }
+          ]
+        }
+      },
+      "id": "df617e02-3eff-4727-a08c-64dca7eacad5",
+      "name": "Log Call Event (Data Table)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1520,
+        510
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "61c67b9f-56ab-4b53-96c1-0bf39a7c52c5",
+              "leftValue": "={{ $('DemoMart Policy').first().json.voicelyPolicy.storage === 'both' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ecf5d74d-e56e-475e-9805-dcf2bc2ae842",
+      "name": "Log Call Event: mirror to Sheet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1750,
+        510
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.documentId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.callsSheet }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_id": "={{ $('Build Call Log Row').first().json.row.event_id }}",
+            "event_type": "={{ $('Build Call Log Row').first().json.row.event_type }}",
+            "call_id": "={{ $('Build Call Log Row').first().json.row.call_id }}",
+            "agent_id": "={{ $('Build Call Log Row').first().json.row.agent_id }}",
+            "direction": "={{ $('Build Call Log Row').first().json.row.direction }}",
+            "status": "={{ $('Build Call Log Row').first().json.row.status }}",
+            "duration_ms": "={{ $('Build Call Log Row').first().json.row.duration_ms }}",
+            "recording_url": "={{ $('Build Call Log Row').first().json.row.recording_url }}",
+            "transcript_included": "={{ $('Build Call Log Row').first().json.row.transcript_included }}",
+            "received_at": "={{ $('Build Call Log Row').first().json.row.received_at }}"
+          },
+          "matchingColumns": [
+            "event_id"
+          ],
+          "schema": [
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "call_id",
+              "displayName": "call_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "agent_id",
+              "displayName": "agent_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "direction",
+              "displayName": "direction",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "duration_ms",
+              "displayName": "duration_ms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recording_url",
+              "displayName": "recording_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "transcript_included",
+              "displayName": "transcript_included",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "useAppend": true
+        }
+      },
+      "id": "4924f808-870b-4bbe-8f9e-bdcc81aa9596",
+      "name": "Log Call Event (Sheet)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1980,
+        690
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "content": "## Set up this inactive example\nInstall Voicely 0.3.0. Configure the verifier and Trigger v2 privately, then select your storage in DemoMart Policy. Use synthetic records first. This workflow disables saving execution data.\n\nUse one serialized production writer per store. See the SIP workflow setup guide for the required host configuration and recovery procedure.",
+        "height": 1190,
+        "width": 1100,
+        "color": 7
+      },
+      "id": "c2244316-552a-4b6a-90d4-94baf416db87",
+      "name": "Note: Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -1290
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Ring: personal context before hello, no mid-call waiting\nVoicely calls this before the agent speaks and waits at most the configured timeout. If n8n is late or down, the call continues **without** context. The reply goes out **before** the reservation is written, so the write never delays the caller.\n\nPrivacy: only the caller's own orders are sent (matched on the last 10 digits). A hidden number gets no orders. The agent discusses an order only after the caller names it. Caller ID can be spoofed: context is status-level only (no PINs, no addresses, no payment data), and no order is changed on a phone call.",
+        "height": 480,
+        "width": 2810,
+        "color": 4
+      },
+      "id": "fe5c6c42-31df-4d94-93ea-50c4ee2698e9",
+      "name": "Note: Ring",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -1290
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Post-call work\nTrigger v2 receives SIP ended, failed and recording-ready events and optional Website Call Completed. Lead events create or complete a single record. Other lifecycle events populate the call log.",
+        "height": 710,
+        "width": 3040,
+        "color": 6
+      },
+      "id": "321e6f80-4d33-48bc-87f6-a0a34c55df14",
+      "name": "Note: After call",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -330
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Mid-call order lookup (only if the business turned it on)\nVoicely sends `telephony.call.lookup` when the caller names an order not in the ring context; the agent first says a short holding line. Answer within the Admin timeout with `{\"result\":{...}}`. **Format for Voicely** is the contract: swap the read nodes for any data source, keep that node. Read-only; tickets stay after the call.\n\n**Size:** Voicely's Admin limit (`maxResultBytes`) counts the WHOLE reply, `{\"result\":…}` included. Replies are sent as compact JSON (`JSON.stringify`, no spaces); empty fields are left out, never `null`.\n\n**Data errors:** if your store has the same order twice, the caller hears \"not found\" (never a guess) and a `lookup.data_error` row lands in your calls log: fix the duplicate rows.",
+        "height": 470,
+        "width": 2580,
+        "color": 5
+      },
+      "id": "0f12f14e-4207-466d-9085-1ec5cffc4e2f",
+      "name": "Note: Mid-call lookup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -810
+      ]
+    },
+    {
+      "parameters": {
+        "width": 1220,
+        "height": 560,
+        "color": 1,
+        "content": "## Signed requests and events\nCreate separate Suite endpoint bindings for synchronous SIP requests and platform lifecycle events. Use the new webhook URLs and store each signing secret in its own Voicely Agents credential. Set the expected account and the service signature/body policy on both nodes. The Trigger keeps test events out of business writes. Data tables and Google Sheets still need your own configuration."
+      },
+      "id": "4cbbae47-e072-46ec-be99-eddd9abe9ce2",
+      "name": "Note: Security",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "width": 1430,
+        "height": 440,
+        "color": 3,
+        "content": "## Post-call work\nTrigger v2 receives SIP ended, failed and recording-ready events and optional Website Call Completed. Lead events create or complete a single record. Other lifecycle events populate the call log."
+      },
+      "id": "7c208a1d-eb79-4e05-bde5-a30ecd9beeab",
+      "name": "Note: Call log",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        380
+      ]
+    },
+    {
+      "id": "2d04071a-93ff-4f28-ac00-b0d910714500",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        6390
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "9b1d65bc-9c6d-4644-b4f8-71e0ba9efe2d",
+      "name": "Claim Next Work",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        6480
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM voicely_demo.claim_writer($1,$2)",
+        "options": {
+          "queryReplacement": "={{ [$(\"DemoMart Policy\").first().json.voicelyPolicy.writerScope, $execution.id] }}"
+        }
+      }
+    },
+    {
+      "id": "35def34d-2299-4e3b-8e61-e2c88bfa7359",
+      "name": "Resolve Ticket Reservation",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        6570
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM voicely_demo.resolve_ticket($1,$2,$3,$4::bigint)",
+        "options": {
+          "queryReplacement": "={{ [$(\"DemoMart Policy\").first().json.voicelyPolicy.writerScope, String($(\"Accept Voicely Event\").first().json.event.data.lead?.data?.reference ?? ''), $(\"Accept Voicely Event\").first().json.event.data.call_id, $(\"DemoMart Policy\").first().json.voicelyPolicy.ticketBase] }}"
+        }
+      }
+    },
+    {
+      "id": "26007063-27aa-48ca-bb89-de8182302f24",
+      "name": "Finish Work",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        3330
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM voicely_demo.finish_writer($1,$2::bigint,$3,true)",
+        "options": {
+          "queryReplacement": "={{ [$(\"DemoMart Policy\").first().json.voicelyPolicy.writerScope, $(\"Claim Next Work\").first().json.job_id, $execution.id] }}"
+        }
+      }
+    },
+    {
+      "id": "a57046c5-bc3d-4b41-bb94-2afa744ab6ed",
+      "name": "Retry Work",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        3420
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM voicely_demo.finish_writer($1,$2::bigint,$3,false)",
+        "options": {
+          "queryReplacement": "={{ [$(\"DemoMart Policy\").first().json.voicelyPolicy.writerScope, $(\"Claim Next Work\").first().json.job_id, $execution.id] }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "DemoMart Policy": {
+      "main": [
+        [
+          {
+            "node": "Claim Next Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept Voicely Event": {
+      "main": [
+        [
+          {
+            "node": "Is call completed (lead)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Tickets after Call: Data Table?": {
+      "main": [
+        [
+          {
+            "node": "Read Tickets after Call (Data Table)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Tickets after Call (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Tickets after Call (Data Table)": {
+      "main": [
+        [
+          {
+            "node": "Collect Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Tickets after Call (Sheet)": {
+      "main": [
+        [
+          {
+            "node": "Collect Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is call completed (lead)?": {
+      "main": [
+        [
+          {
+            "node": "Read Tickets after Call: Data Table?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Call Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Orders after Call: Data Table?": {
+      "main": [
+        [
+          {
+            "node": "Read Orders after Call (Data Table)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Orders after Call (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Orders after Call (Data Table)": {
+      "main": [
+        [
+          {
+            "node": "Build Ticket from Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Orders after Call (Sheet)": {
+      "main": [
+        [
+          {
+            "node": "Build Ticket from Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Tickets": {
+      "main": [
+        [
+          {
+            "node": "Resolve Ticket Reservation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete Ticket: Data Table?": {
+      "main": [
+        [
+          {
+            "node": "Complete Ticket (Data Table)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Complete Ticket (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete Ticket (Data Table)": {
+      "main": [
+        [
+          {
+            "node": "Complete Ticket: mirror to Sheet?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete Ticket: mirror to Sheet?": {
+      "main": [
+        [
+          {
+            "node": "Complete Ticket (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ticket Filed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete Ticket (Sheet)": {
+      "main": [
+        [
+          {
+            "node": "Ticket Filed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Ticket: Data Table?": {
+      "main": [
+        [
+          {
+            "node": "Create Ticket (Data Table)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Ticket (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Ticket (Data Table)": {
+      "main": [
+        [
+          {
+            "node": "Create Ticket: mirror to Sheet?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Ticket: mirror to Sheet?": {
+      "main": [
+        [
+          {
+            "node": "Create Ticket (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ticket Filed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Ticket (Sheet)": {
+      "main": [
+        [
+          {
+            "node": "Ticket Filed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete reserved ticket?": {
+      "main": [
+        [
+          {
+            "node": "Complete Ticket: Data Table?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "New ticket needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New ticket needed?": {
+      "main": [
+        [
+          {
+            "node": "Create Ticket: Data Table?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Finish Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Call Event: Data Table?": {
+      "main": [
+        [
+          {
+            "node": "Log Call Event (Data Table)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Call Event (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Call Event (Data Table)": {
+      "main": [
+        [
+          {
+            "node": "Log Call Event: mirror to Sheet?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Call Event: mirror to Sheet?": {
+      "main": [
+        [
+          {
+            "node": "Log Call Event (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call Logged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Call Event (Sheet)": {
+      "main": [
+        [
+          {
+            "node": "Call Logged",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Call Log Row": {
+      "main": [
+        [
+          {
+            "node": "Log Call Event: Data Table?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Ticket from Lead": {
+      "main": [
+        [
+          {
+            "node": "Complete reserved ticket?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "DemoMart Policy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Next Work": {
+      "main": [
+        [
+          {
+            "node": "Accept Voicely Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Ticket Reservation": {
+      "main": [
+        [
+          {
+            "node": "Read Orders after Call: Data Table?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ticket Filed": {
+      "main": [
+        [
+          {
+            "node": "Finish Work",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Logged": {
+      "main": [
+        [
+          {
+            "node": "Finish Work",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "pinData": {},
+  "tags": []
+}

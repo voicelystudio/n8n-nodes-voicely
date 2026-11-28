@@ -1,0 +1,1318 @@
+{
+  "name": "DemoMart SIP Agent for Voicely 0.3.0",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "voicely-demomart-phone-v03",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "bee90909-a6c6-46ec-b965-290c2e604c29",
+      "name": "Voicely Phone Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -840,
+        -160
+      ],
+      "webhookId": "7544f937-bb74-5767-a222-31422cc5e683"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"voicelyPolicy\": {\n    \"storage\": \"both\",\n    \"ordersTableId\": \"SELECT_DEMOMART_ORDERS_TABLE_ID\",\n    \"ticketsTableId\": \"SELECT_DEMOMART_TICKETS_TABLE_ID\",\n    \"callsTableId\": \"SELECT_DEMOMART_CALLS_TABLE_ID\",\n    \"sheets\": {\n      \"documentId\": \"SELECT_GOOGLE_SPREADSHEET_ID\",\n      \"ordersSheet\": \"orders\",\n      \"ticketsSheet\": \"tickets\",\n      \"callsSheet\": \"calls\"\n    },\n    \"ticketBase\": 5000,\n    \"contextBytes\": 480,\n    \"lookupFields\": {\n      \"order_id\": \"string\",\n      \"status\": \"string\",\n      \"expected_delivery\": \"string\",\n      \"revised_delivery\": \"string\",\n      \"delivered_on\": \"string\"\n    },\n    \"lookupResponseBytes\": 8192,\n    \"writerScope\": \"SET_UNIQUE_DEMOMART_SCOPE\",\n    \"writerWorkflowId\": \"SELECT_DEMOMART_WRITER_WORKFLOW_ID\"\n  }\n}",
+        "includeOtherFields": true,
+        "options": {
+          "stripBinary": false
+        }
+      },
+      "id": "8a0632ff-7f3a-4573-9755-a24a37548c97",
+      "name": "DemoMart Policy",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({ event: $json.event ?? $json }) }}",
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "a8054768-57ac-4893-9155-59259d5feee5",
+      "name": "Accept Voicely Event",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -60,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{httpStatus:401,reply:{error:'webhook_authentication_refused'}}}];"
+      },
+      "id": "385675ef-fe60-44d6-9e63-3fa977735fd9",
+      "name": "Authentication Refused",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        240
+      ],
+      "onError": "stopWorkflow"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify($json.reply) }}",
+        "options": {
+          "responseCode": "={{ $json.httpStatus }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "content-type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "128270bb-a0cf-42b1-ae3b-ca41f69d21fe",
+      "name": "Reply to Voicely",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        3820,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "328e9670-d8c7-4bbc-9b38-0f7893208a41",
+              "leftValue": "={{ $('Accept Voicely Event').first().json.event.type }}",
+              "rightValue": "telephony.call.start",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1949b2ed-cc51-45fa-8dbd-3670fdc340ac",
+      "name": "Is call start (ring)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        -1000
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Pass-through so the next read can reach these rows by node name.\nreturn $input.all();"
+      },
+      "id": "8babdda6-e536-4f3d-b64b-24bb68578d6b",
+      "name": "Collect Orders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        -1000
+      ],
+      "onError": "stopWorkflow"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f9ca8377-8b9e-40da-93f1-dfaafb3e54ec",
+              "leftValue": "={{ $('DemoMart Policy').first().json.voicelyPolicy.storage !== 'sheets' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e783bb1a-a95f-459f-9d6c-ef530c517902",
+      "name": "Read Orders at Ring: Data Table?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1060,
+        -1000
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.ordersTableId }}",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": []
+        },
+        "limit": 5000
+      },
+      "id": "97ee8853-6232-43c0-b439-77be0751b281",
+      "name": "Read Orders at Ring (Data Table)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1290,
+        -1090
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.documentId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.ordersSheet }}",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "a53c3436-ab59-488d-b510-8a588d651995",
+      "name": "Read Orders at Ring (Sheet)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1290,
+        -910
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const ev=$('Accept Voicely Event').first().json.event,pol=$('DemoMart Policy').first().json.voicelyPolicy;\nconst S=v=>v===undefined||v===null?'':String(v).trim();\nconst digits=v=>S(v).replace(/[^0-9*]/g,'');\n// Full sync happens HERE (n8n is the buffer): all orders were read, then filtered to THIS caller's number.\n// Only the caller's own orders reach the agent (Voicely injects 'variables' into this call's instructions, max ~500 bytes).\nconst orders=$('Collect Orders').all().map(i=>i.json).filter(o=>o&&S(o.order_id));\nconst caller=digits(ev.data.caller_number),masked=caller.includes('*');\nconst key=n=>n.replace(/\\D/g,'').slice(-10);\nconst mine=!caller||masked?[]:orders.filter(o=>key(S(o.phone))&&key(S(o.phone))===key(caller));\nconst reference=$input.first().json.ticket_id;\nif(typeof reference!=='string')throw Error('ticket_reservation_unavailable');\nconst label={processing:'processing',pending_verification:'pending verification',out_for_delivery:'out for delivery',delivered:'delivered',delayed:'delayed'};\nconst fmt=o=>[S(o.order_id),label[S(o.status)]||S(o.status),S(o.delivered_on)?'delivered '+S(o.delivered_on):S(o.revised_delivery)?'new date '+S(o.revised_delivery):S(o.expected_delivery)?'expected '+S(o.expected_delivery):(S(o.status)==='delayed'?'no new date yet':'')].filter(Boolean).join(', ');\nconst v={reserved_reference:reference};\nif(mine.length){v.customer_name=S(mine[0].customer_name)||'customer';v.orders_on_this_number=mine.map(fmt).join(' | ');}\nelse v.orders_on_this_number=masked?'unavailable (number hidden)':'none found for this number';\nv.rule='These are this caller\\'s own orders. For any other order number, use the order lookup when it is available; otherwise take the details for the team.';\n// Keep within contextBytes: drop orders from the end until it fits (Voicely drops context that is too large).\nconst size=o=>Object.entries(o).reduce((n,[k,x])=>n+Buffer.byteLength(k+': '+x)+1,0);\n// Never silent: orders that do not fit are COUNTED for the agent (it can pull them mid-call if the business enabled lookup).\nlet kept=mine.length;const all=v.orders_on_this_number;\nwhile(size(v)>pol.contextBytes&&v.orders_on_this_number.includes(' | ')){v.orders_on_this_number=v.orders_on_this_number.split(' | ').slice(0,-1).join(' | ');kept--;v.more_orders_not_listed=String(mine.length-kept);}\nreturn [{json:{httpStatus:200,reply:{variables:v}}}];"
+      },
+      "id": "ffbbf729-250c-40dc-9393-d236bc8da118",
+      "name": "Build Call Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2210,
+        -1000
+      ],
+      "onError": "stopWorkflow"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify($json.reply) }}",
+        "options": {
+          "responseCode": "={{ $json.httpStatus }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "content-type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "31101b6b-8ee2-4e1f-a4b3-756b27a17e76",
+      "name": "Reply at Ring",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        2440,
+        -1000
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Set up this inactive example\nInstall Voicely 0.3.0. Configure the verifier and Trigger v2 privately, then select your storage in DemoMart Policy. Use synthetic records first. This workflow disables saving execution data.\n\nUse one serialized production writer per store. See the SIP workflow setup guide for the required host configuration and recovery procedure.",
+        "height": 1190,
+        "width": 1100,
+        "color": 7
+      },
+      "id": "c2244316-552a-4b6a-90d4-94baf416db87",
+      "name": "Note: Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -1290
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Ring: personal context before hello, no mid-call waiting\nVoicely calls this before the agent speaks and waits at most the configured timeout. If n8n is late or down, the call continues **without** context. The reply goes out **before** the reservation is written, so the write never delays the caller.\n\nPrivacy: only the caller's own orders are sent (matched on the last 10 digits). A hidden number gets no orders. The agent discusses an order only after the caller names it. Caller ID can be spoofed: context is status-level only (no PINs, no addresses, no payment data), and no order is changed on a phone call.",
+        "height": 480,
+        "width": 2810,
+        "color": 4
+      },
+      "id": "fe5c6c42-31df-4d94-93ea-50c4ee2698e9",
+      "name": "Note: Ring",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -1290
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Post-call work\nTrigger v2 receives SIP ended, failed and recording-ready events and optional Website Call Completed. Lead events create or complete a single record. Other lifecycle events populate the call log.",
+        "height": 710,
+        "width": 3040,
+        "color": 6
+      },
+      "id": "321e6f80-4d33-48bc-87f6-a0a34c55df14",
+      "name": "Note: After call",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -330
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a4625da5-01e1-4f23-9c8f-afec84a65eec",
+              "leftValue": "={{ $('Accept Voicely Event').first().json.event.type }}",
+              "rightValue": "telephony.call.lookup",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6c58c3e2-66ec-4975-8684-409f3f1f5ff4",
+      "name": "Is call lookup (mid-call)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        -550
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The order the caller said, normalized. Invalid references never reach your data source.\n// Callers say \"4107\", \"DM 4107\", \"dm-4107\"... all mean DM-4107 (DemoMart references are DM- + 4 digits).\n// Current agents send the spoken reference as data.reference; older classic agents also send data.order_id.\nconst data=$('Accept Voicely Event').first().json.event.data||{};\nconst raw=String(data.reference??data.order_id??'').trim().toUpperCase().replace(/[\\s_.\\-]+/g,'');\nconst m=/^(?:DM)?(\\d{4})$/.exec(raw);\nreturn [{json:{order_id:m?'DM-'+m[1]:'__invalid__'}}];"
+      },
+      "id": "ac9d7e53-f783-497f-a4e7-c8f87dc94509",
+      "name": "Normalize Order Reference",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        -550
+      ],
+      "onError": "stopWorkflow"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f745b630-ef77-45c4-90ad-90058e94524f",
+              "leftValue": "={{ $('DemoMart Policy').first().json.voicelyPolicy.storage !== 'sheets' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e7cd9f78-4b71-479c-a998-1f999b270d82",
+      "name": "Lookup Order: Data Table?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1290,
+        -550
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.ordersTableId }}",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "order_id",
+              "keyValue": "={{ $('Normalize Order Reference').first().json.order_id }}"
+            }
+          ]
+        },
+        "limit": 2
+      },
+      "id": "1c9a4f49-affd-44fd-a6df-1e1a14061f68",
+      "name": "Lookup Order (Data Table)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1520,
+        -640
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.documentId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('DemoMart Policy').first().json.voicelyPolicy.sheets.ordersSheet }}",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "order_id",
+              "lookupValue": "={{ $('Normalize Order Reference').first().json.order_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7ad7384a-02f8-4133-93d2-24ea847ea7c6",
+      "name": "Lookup Order (Sheet)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1520,
+        -460
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// FORMAT FOR VOICELY (the only node to keep if you swap the data source above for Airtable, Postgres, Shopify, a CRM...).\n// Explicit caller-safe projection: ONLY the allowlisted fields, each with its declared type. Everything else (PIN hash,\n// order date, phone, address, payment) is never returned. Voicely projects again with the Admin allowlist.\nconst pol=$('DemoMart Policy').first().json.voicelyPolicy,want=$('Normalize Order Reference').first().json.order_id;\nconst S=v=>v===undefined||v===null?'':String(v).trim();\nconst rows=$input.all().map(i=>i.json).filter(o=>o&&S(o.order_id)===want);\n// More than one row for the same order is a DATA error in your store: the caller still hears \"not found\" (never a guess\n// between rows), and the branch below writes a \"lookup.data_error\" row to your calls log so you can fix the data.\nif(rows.length>1)return [{json:{httpStatus:200,reply:{result:{found:false,order_id:want}},data_error:'duplicate_order_rows',order_id:want,duplicate_rows:rows.length}}];\nif(rows.length!==1)return [{json:{httpStatus:200,reply:{result:{found:false,order_id:want==='__invalid__'?'':want}}}}];\nconst o=rows[0],result={found:true};\nfor(const [k,type] of Object.entries(pol.lookupFields)){if(k==='found')continue;const v=S(o[k]);if(!v)continue;\n if(type==='string')result[k]=v;else if(type==='number'&&Number.isFinite(Number(v)))result[k]=Number(v);else if(type==='boolean')result[k]=v==='true';}\nreturn [{json:{httpStatus:200,reply:{result}}}];"
+      },
+      "id": "3e2cf100-a9e1-46c0-8d69-b64e8059e9fb",
+      "name": "Format for Voicely (lookup)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1750,
+        -550
+      ],
+      "onError": "stopWorkflow"
+    },
+    {
+      "parameters": {
+        "content": "### Mid-call order lookup (only if the business turned it on)\nVoicely sends `telephony.call.lookup` when the caller names an order not in the ring context; the agent first says a short holding line. Answer within the Admin timeout with `{\"result\":{...}}`. **Format for Voicely** is the contract: swap the read nodes for any data source, keep that node. Read-only; tickets stay after the call.\n\n**Size:** Voicely's Admin limit (`maxResultBytes`) counts the WHOLE reply, `{\"result\":…}` included. Replies are sent as compact JSON (`JSON.stringify`, no spaces); empty fields are left out, never `null`.\n\n**Data errors:** if your store has the same order twice, the caller hears \"not found\" (never a guess) and a `lookup.data_error` row lands in your calls log: fix the duplicate rows.",
+        "height": 470,
+        "width": 2580,
+        "color": 5
+      },
+      "id": "0f12f14e-4207-466d-9085-1ec5cffc4e2f",
+      "name": "Note: Mid-call lookup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -810
+      ]
+    },
+    {
+      "parameters": {
+        "width": 1220,
+        "height": 560,
+        "color": 1,
+        "content": "## Signed requests and events\nCreate separate Suite endpoint bindings for synchronous SIP requests and platform lifecycle events. Use the new webhook URLs and store each signing secret in its own Voicely Agents credential. Set the expected account and the service signature/body policy on both nodes. The Trigger keeps test events out of business writes. Data tables and Google Sheets still need your own configuration."
+      },
+      "id": "4cbbae47-e072-46ec-be99-eddd9abe9ce2",
+      "name": "Note: Security",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "width": 1430,
+        "height": 440,
+        "color": 3,
+        "content": "## Post-call work\nTrigger v2 receives SIP ended, failed and recording-ready events and optional Website Call Completed. Lead events create or complete a single record. Other lifecycle events populate the call log."
+      },
+      "id": "7c208a1d-eb79-4e05-bde5-a30ecd9beeab",
+      "name": "Note: Call log",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "66cd3c41-9f4e-4522-8ff4-28227ec02419",
+              "leftValue": "={{ $json.data_error === 'duplicate_order_rows' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ec4355f2-3461-4660-bb62-7a268b829dac",
+      "name": "Lookup data error?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        -550
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One calls-log row for a lookup data error (no caller data; the order id is your own key so you can fix the rows).\nconst ev=$('Accept Voicely Event').first().json.event,j=$input.first().json,S=v=>v===undefined||v===null?'':String(v).trim();\nreturn [{json:{row:{event_id:ev.id,event_type:'lookup.data_error',call_id:S(ev.data.call_id),agent_id:S(ev.data.agent_id),direction:'',\n  status:'duplicate_order_rows '+S(j.order_id)+' x'+S(j.duplicate_rows),duration_ms:'',recording_url:'',transcript_included:'false',received_at:ev.created_at}}}];"
+      },
+      "id": "9e85cb9d-9516-4c87-bf41-6d7230952330",
+      "name": "Build Data Error Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2210,
+        -550
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sipWebhook",
+        "operation": "verify",
+        "expectedEvents": [
+          "telephony.call.start",
+          "telephony.call.lookup"
+        ],
+        "rawBodyField": "data",
+        "expectedAccountId": "",
+        "signatureWindowMs": 300000,
+        "maxBodyBytes": 262144
+      },
+      "type": "@voicelystudio/n8n-nodes-voicely.voicely",
+      "typeVersion": 2,
+      "position": [
+        -590,
+        -160
+      ],
+      "id": "7d0a20d0-0e9c-5d46-a9ea-78b88cfaab46",
+      "name": "Verify SIP Webhook Request",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "demomart-lifecycle-v03",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -590,
+        160
+      ],
+      "id": "de6dcc36-a2a3-5238-a45f-74a871e18139",
+      "name": "Voicely Lifecycle Webhook",
+      "webhookId": "cc50cb20-54a3-5b71-9bc8-c055e4e47a29"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{httpStatus:422,reply:{error:'sip_response_invalid'}}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3130,
+        -300
+      ],
+      "id": "3f4eddab-b6e9-52f0-a1f1-41eddf6ee67d",
+      "name": "Response Mapping Refused"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "content-type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        3370,
+        -600
+      ],
+      "id": "ccb4c319-5b80-5ed8-adc2-94afe2fa9637",
+      "name": "Reply (lookup)"
+    },
+    {
+      "parameters": {
+        "resource": "sipWebhook",
+        "operation": "lookup",
+        "maxResponseBytes": "={{ $('DemoMart Policy').first().json.voicelyPolicy.lookupResponseBytes }}",
+        "found": "={{ $json.reply.result.found }}",
+        "lookupFields": "={{ JSON.stringify($('DemoMart Policy').first().json.voicelyPolicy.lookupFields) }}",
+        "lookupRecord": "={{ JSON.stringify($json.reply.result) }}"
+      },
+      "type": "@voicelystudio/n8n-nodes-voicely.voicely",
+      "typeVersion": 2,
+      "position": [
+        3130,
+        -600
+      ],
+      "id": "f2761ffa-1379-53f6-8165-fbb940ed69dc",
+      "name": "Build Lookup Response",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "cd475301-5907-4f67-b2d3-7dcc94ecbb0e",
+      "name": "Reserve Ticket Reference",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        6390
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM voicely_demo.reserve_ticket($1,$2,$3::bigint,$4::jsonb)",
+        "options": {
+          "queryReplacement": "={{ [$(\"DemoMart Policy\").first().json.voicelyPolicy.writerScope, 'ring:' + $(\"Accept Voicely Event\").first().json.event.id, $(\"DemoMart Policy\").first().json.voicelyPolicy.ticketBase, JSON.stringify({caller_number: String($(\"Accept Voicely Event\").first().json.event.data.caller_number ?? '').includes('*') ? '' : String($(\"Accept Voicely Event\").first().json.event.data.caller_number ?? ''), created_at: $(\"Accept Voicely Event\").first().json.event.created_at})] }}"
+        }
+      }
+    },
+    {
+      "id": "8a081dc2-59f6-4bc6-9307-7e21a9b9b7b9",
+      "name": "Queue Build Data Error Row",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        6480
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT voicely_demo.enqueue($1,$2,$3::jsonb)",
+        "options": {
+          "queryReplacement": "={{ [$(\"DemoMart Policy\").first().json.voicelyPolicy.writerScope, 'audit:' + $json.row.event_id + ':' + $json.row.event_type, JSON.stringify({type:'demo.audit',data:{projected_row:$json.row} })] }}"
+        }
+      }
+    },
+    {
+      "id": "ba2eff60-1e35-48f3-9d39-b7e9348e0376",
+      "name": "Lifecycle Policy",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        6570
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"voicelyPolicy\": {\n    \"storage\": \"both\",\n    \"ordersTableId\": \"SELECT_DEMOMART_ORDERS_TABLE_ID\",\n    \"ticketsTableId\": \"SELECT_DEMOMART_TICKETS_TABLE_ID\",\n    \"callsTableId\": \"SELECT_DEMOMART_CALLS_TABLE_ID\",\n    \"sheets\": {\n      \"documentId\": \"SELECT_GOOGLE_SPREADSHEET_ID\",\n      \"ordersSheet\": \"orders\",\n      \"ticketsSheet\": \"tickets\",\n      \"callsSheet\": \"calls\"\n    },\n    \"ticketBase\": 5000,\n    \"contextBytes\": 480,\n    \"lookupFields\": {\n      \"order_id\": \"string\",\n      \"status\": \"string\",\n      \"expected_delivery\": \"string\",\n      \"revised_delivery\": \"string\",\n      \"delivered_on\": \"string\"\n    },\n    \"lookupResponseBytes\": 8192,\n    \"writerScope\": \"SET_UNIQUE_DEMOMART_SCOPE\",\n    \"writerWorkflowId\": \"SELECT_DEMOMART_WRITER_WORKFLOW_ID\",\n    \"agentId\": \"SET_DEMO_AGENT_ID\"\n  }\n}",
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "e1e09713-ab34-4e2d-b344-6c118fd7d1ab",
+      "name": "Enqueue Lifecycle Event",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        6660
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT voicely_demo.enqueue($1,$2,$3::jsonb) AS job_id",
+        "options": {
+          "queryReplacement": "={{ [$(\"Lifecycle Policy\").first().json.voicelyPolicy.writerScope, $json.event.id, JSON.stringify({id:$json.event.id,type:$json.event.type,created_at:$json.event.created_at,data:{call_id:$json.event.data.call_id,agent_id:$json.event.data.agent_id,caller_number:$json.event.data.caller_number,direction:$json.event.data.direction,status:$json.event.data.status,duration_ms:$json.event.data.duration_ms,lead:$json.event.data.lead,recording:$json.event.data.recording,transcript_included:$json.event.data.transcript_included} })] }}"
+        }
+      }
+    },
+    {
+      "id": "d658313a-5faa-457a-8031-af76ab0ff439",
+      "name": "Accept Queued Delivery",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        6750
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"accepted\":true}",
+        "options": {}
+      }
+    },
+    {
+      "id": "4cdba444-9dcb-48a3-9852-0e32b2cad4da",
+      "name": "Dispatch Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        6840
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "013597d7-2d5d-434b-9b0e-37bf4f2d3c8c",
+      "name": "Dispatch Policy",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        6930
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"voicelyPolicy\": {\n    \"storage\": \"both\",\n    \"ordersTableId\": \"SELECT_DEMOMART_ORDERS_TABLE_ID\",\n    \"ticketsTableId\": \"SELECT_DEMOMART_TICKETS_TABLE_ID\",\n    \"callsTableId\": \"SELECT_DEMOMART_CALLS_TABLE_ID\",\n    \"sheets\": {\n      \"documentId\": \"SELECT_GOOGLE_SPREADSHEET_ID\",\n      \"ordersSheet\": \"orders\",\n      \"ticketsSheet\": \"tickets\",\n      \"callsSheet\": \"calls\"\n    },\n    \"ticketBase\": 5000,\n    \"contextBytes\": 480,\n    \"lookupFields\": {\n      \"order_id\": \"string\",\n      \"status\": \"string\",\n      \"expected_delivery\": \"string\",\n      \"revised_delivery\": \"string\",\n      \"delivered_on\": \"string\"\n    },\n    \"lookupResponseBytes\": 8192,\n    \"writerScope\": \"SET_UNIQUE_DEMOMART_SCOPE\",\n    \"writerWorkflowId\": \"SELECT_DEMOMART_WRITER_WORKFLOW_ID\"\n  }\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "328fb499-80c0-455a-97dc-83671b929692",
+      "name": "Launch Writer",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        7020
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $(\"Lifecycle Policy\").first().json.voicelyPolicy.writerWorkflowId }}"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    },
+    {
+      "id": "e31c0a76-ae36-4607-9dd7-d1501b35a6f0",
+      "name": "Dispatch Pending Writes",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        7110
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $(\"Dispatch Policy\").first().json.voicelyPolicy.writerWorkflowId }}"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "sipWebhook",
+        "operation": "verify",
+        "expectedEvents": [
+          "telephony.call.started",
+          "telephony.call.connected",
+          "telephony.call.ended",
+          "telephony.call.failed",
+          "telephony.recording.ready",
+          "calling.call.completed"
+        ],
+        "rawBodyField": "data",
+        "expectedAccountId": "",
+        "signatureWindowMs": 300000,
+        "maxBodyBytes": 262144
+      },
+      "type": "@voicelystudio/n8n-nodes-voicely.voicely",
+      "typeVersion": 2,
+      "position": [
+        -590,
+        -160
+      ],
+      "id": "9ef2776b-ec28-4b26-a3d0-0f7bfbec2645",
+      "name": "Verify Lifecycle Webhook",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Match Demo Agent",
+      "id": "14fe251c-1076-4312-bec6-2f899324d5fb",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d6e3cdfc-9cff-4660-bf1b-489cfe498e91",
+              "leftValue": "={{ $json.event.data.agent_id ?? '' }}",
+              "rightValue": "={{ $json.voicelyPolicy.agentId }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Ignore Other Agent",
+      "id": "d5dce0fa-2007-445d-8294-c0e8707af325",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"accepted\":false,\"ignored\":true}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Voicely Phone Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify SIP Webhook Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DemoMart Policy": {
+      "main": [
+        [
+          {
+            "node": "Accept Voicely Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept Voicely Event": {
+      "main": [
+        [
+          {
+            "node": "Is call start (ring)?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Authentication Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authentication Refused": {
+      "main": [
+        [
+          {
+            "node": "Reply to Voicely",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is call start (ring)?": {
+      "main": [
+        [
+          {
+            "node": "Read Orders at Ring: Data Table?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is call lookup (mid-call)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Orders at Ring: Data Table?": {
+      "main": [
+        [
+          {
+            "node": "Read Orders at Ring (Data Table)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Orders at Ring (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Orders at Ring (Data Table)": {
+      "main": [
+        [
+          {
+            "node": "Collect Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Orders at Ring (Sheet)": {
+      "main": [
+        [
+          {
+            "node": "Collect Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Orders": {
+      "main": [
+        [
+          {
+            "node": "Reserve Ticket Reference",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Call Context": {
+      "main": [
+        [
+          {
+            "node": "Reply at Ring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is call lookup (mid-call)?": {
+      "main": [
+        [
+          {
+            "node": "Normalize Order Reference",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Authentication Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Order Reference": {
+      "main": [
+        [
+          {
+            "node": "Lookup Order: Data Table?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Order: Data Table?": {
+      "main": [
+        [
+          {
+            "node": "Lookup Order (Data Table)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Lookup Order (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Order (Data Table)": {
+      "main": [
+        [
+          {
+            "node": "Format for Voicely (lookup)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Order (Sheet)": {
+      "main": [
+        [
+          {
+            "node": "Format for Voicely (lookup)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format for Voicely (lookup)": {
+      "main": [
+        [
+          {
+            "node": "Build Lookup Response",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Lookup data error?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup data error?": {
+      "main": [
+        [
+          {
+            "node": "Build Data Error Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Data Error Row": {
+      "main": [
+        [
+          {
+            "node": "Queue Build Data Error Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify SIP Webhook Request": {
+      "main": [
+        [
+          {
+            "node": "DemoMart Policy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Authentication Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Response Mapping Refused": {
+      "main": [
+        [
+          {
+            "node": "Reply to Voicely",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Lookup Response": {
+      "main": [
+        [
+          {
+            "node": "Reply (lookup)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Response Mapping Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve Ticket Reference": {
+      "main": [
+        [
+          {
+            "node": "Build Call Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lifecycle Policy": {
+      "main": [
+        [
+          {
+            "node": "Match Demo Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enqueue Lifecycle Event": {
+      "main": [
+        [
+          {
+            "node": "Accept Queued Delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispatch Schedule": {
+      "main": [
+        [
+          {
+            "node": "Dispatch Policy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept Queued Delivery": {
+      "main": [
+        [
+          {
+            "node": "Launch Writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispatch Policy": {
+      "main": [
+        [
+          {
+            "node": "Dispatch Pending Writes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Voicely Lifecycle Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify Lifecycle Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Lifecycle Webhook": {
+      "main": [
+        [
+          {
+            "node": "Lifecycle Policy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Authentication Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Demo Agent": {
+      "main": [
+        [
+          {
+            "node": "Enqueue Lifecycle Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignore Other Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "pinData": {},
+  "tags": []
+}

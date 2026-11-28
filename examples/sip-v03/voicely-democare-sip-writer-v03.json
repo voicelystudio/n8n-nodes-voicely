@@ -1,0 +1,1430 @@
+{
+  "name": "DemoCare SIP Writer for Voicely 0.3.0",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "raw",
+        "includeOtherFields": true,
+        "options": {
+          "stripBinary": false
+        },
+        "jsonOutput": "{\n  \"voicelyPolicy\": {\n    \"storage\": \"both\",\n    \"appointmentsTableId\": \"SELECT_CLINIC_APPOINTMENTS_TABLE_ID\",\n    \"patientsTableId\": \"SELECT_CLINIC_PATIENTS_TABLE_ID\",\n    \"requestsTableId\": \"SELECT_CLINIC_REQUESTS_TABLE_ID\",\n    \"callsTableId\": \"SELECT_CLINIC_CALLS_TABLE_ID\",\n    \"sheets\": {\n      \"documentId\": \"SELECT_GOOGLE_SPREADSHEET_ID\",\n      \"appointmentsSheet\": \"appointments\",\n      \"patientsSheet\": \"patients\",\n      \"requestsSheet\": \"requests\",\n      \"callsSheet\": \"calls\"\n    },\n    \"pinSalt\": \"SET_A_LONG_RANDOM_PIN_SALT\",\n    \"clinicName\": \"DemoCare Family Clinic\",\n    \"lookupResponseBytes\": 8192,\n    \"lookupFields\": {\n      \"doctor\": \"string\",\n      \"specialty\": \"string\",\n      \"appointment_date\": \"string\",\n      \"appointment_time\": \"string\",\n      \"status\": \"string\"\n    },\n    \"writerScope\": \"SET_UNIQUE_DEMOCARE_SCOPE\",\n    \"writerWorkflowId\": \"SELECT_DEMOCARE_WRITER_WORKFLOW_ID\"\n  }\n}"
+      },
+      "id": "87df5aef-c95a-594f-87ed-79da868e29fa",
+      "name": "DemoCare Policy",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({ event: $json.event ?? $json }) }}",
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "667f614b-c144-5d31-8660-9fd1d03597de",
+      "name": "Accept Voicely Event",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -60,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2028f3ac-1b5f-5a67-94c2-37df29a3309a",
+              "leftValue": "={{ (() => { const event = $('Accept Voicely Event').first().json.event; return (event.type === 'calling.call.completed' && (event.data.channel === 'sip' || !!Object.keys(event.data.lead?.data ?? {}).length)) || (event.type === 'telephony.call.ended' && !!Object.keys(event.data.lead?.data ?? {}).length); })() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "da6f7896-410e-5c22-9a0a-575f15062e38",
+      "name": "Is call completed (request)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1e72da31-4b7d-533d-b3a2-930931497a87",
+              "leftValue": "={{ $('DemoCare Policy').first().json.voicelyPolicy.storage !== 'sheets' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "89a46de7-5c2d-5bdc-aaf9-1fb6def0e9e7",
+      "name": "Read Requests (after call): Data Table?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1060,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.requestsTableId }}",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "call_id",
+              "keyValue": "={{ String($('Accept Voicely Event').first().json.event.data.call_id||'').trim() || '__none__' }}"
+            }
+          ]
+        },
+        "limit": 3
+      },
+      "id": "5803d07e-a6d9-50e2-8ad3-cbf9af34487c",
+      "name": "Read Requests (after call) (Data Table)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1290,
+        -90
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.sheets.documentId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.sheets.requestsSheet }}",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "call_id",
+              "lookupValue": "={{ String($('Accept Voicely Event').first().json.event.data.call_id||'').trim() || '__none__' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3f652ae0-ed68-5cb0-b00f-774adb769b02",
+      "name": "Read Requests (after call) (Sheet)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1290,
+        90
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Data Table or Sheet rows, whichever store the policy reads from. Always ONE item, so the lane continues on 0 rows.\nconst rows=$input.all().map(i=>i.json).filter(r=>r&&Object.keys(r).length>0);\nreturn [{json:{rows}}];"
+      },
+      "id": "ebf36cb0-989a-5f9b-b2b4-cc71c2b30d60",
+      "name": "Collect Requests (after call)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev=$('Accept Voicely Event').first().json.event,pol=$('DemoCare Policy').first().json.voicelyPolicy;\nconst S=v=>v===undefined||v===null?'':String(v).trim();\n// Callers say \"2101\", \"APT 2101\", \"apt-2101\"... all mean APT-2101 (DemoCare references are APT- + 4 digits).\nconst apt=v=>{const m=/^(?:APT)?(\\d{4})$/.exec(S(v).toUpperCase().replace(/[\\s_.\\-]+/g,''));return m?'APT-'+m[1]:'__invalid__';};\n// Voicely extracted the agent's lead fields after the call. This records a REQUEST with status pending_confirmation:\n// nothing is booked, rescheduled or cancelled here, and the existing appointment is never changed. Reception confirms.\n// The appointment number in a lead is what the caller CLAIMED, so it is stored as a reference only (no patient link).\nconst d=ev.data||{},lead=d.lead||{},f=k=>S((lead.data||{})[k]),callId=S(d.call_id);\nif(!callId)throw Error('sip_call_id_required');\nconst existing=$input.first().json.rows.find(r=>S(r.call_id)===callId);\nif(existing)return [{json:{action:pol.storage==='both'?'mirror':'none',request:existing,httpStatus:200,reply:{received:true,replay:true}}}];\nconst types=['new_appointment','reschedule','cancel','general_inquiry','verification_assistance'];\nconst t=f('request_type').toLowerCase().replace(/[\\s\\-]+/g,'_'),type=types.includes(t)?t:'general_inquiry';\nconst name=f('caller_name'),phone=f('contact_number')||S(d.caller_number);\n// A request needs something the caller actually asked for in the lead; the caller ID alone is not a request.\nif(!['request_type','caller_name','contact_number','requested_date','requested_time','appointment_reference','notes'].some(k=>f(k)))\n return [{json:{action:'none',httpStatus:200,reply:{received:true,empty_lead:true}}}];\n// Never keep a spoken PIN or code in notes (a lead model can copy it from the conversation).\nconst notes=f('notes').replace(/\\b(pin|code|passcode)\\b[^0-9]{0,12}\\d{3,8}/gi,'$1 [removed]').slice(0,500);\nconst ref=f('appointment_reference')?apt(f('appointment_reference')):'';\nconst id='REQ-'+callId.replace(/[^0-9a-f]/gi,'').slice(0,8).toUpperCase();\nconst doctor=f('doctor'),date=f('requested_date'),time=f('requested_time');\nconst notification=pol.clinicName+' appointment request '+id+': '+(name||'caller')+', '+type.replace(/_/g,' ')+\n  (doctor?', '+doctor:'')+(date||time?', requested '+[date,time].filter(Boolean).join(' '):'')+'. Status: pending confirmation.';\nreturn [{json:{action:'create',httpStatus:200,reply:{received:true,request_id:id},request:{request_id:id,call_id:callId,event_id:ev.id,request_type:type,\n  patient_name:name,phone,email:f('email'),doctor_name:doctor,requested_date:date,requested_time:time,\n  appointment_reference:ref==='__invalid__'?'':ref,notes,status:'pending_confirmation',notification,created_at:ev.created_at}}}];"
+      },
+      "id": "078ecb0f-2bd0-5d1a-aebd-a62829c0daf9",
+      "name": "Build Request from Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1750,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a64562b3-c44c-5251-bee9-0338e0f02ec4",
+              "leftValue": "={{ ['create', 'mirror'].includes($json.action) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4e129db8-ad85-5037-be9c-d0da3dcc7db8",
+      "name": "New request needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const j=$('Build Request from Lead').first().json;\n// Synthetic clinic notification for testing: the text is stored in the requests row (\"notification\"). No email is sent.\nreturn [{json:{httpStatus:j.httpStatus,reply:j.reply}}];"
+      },
+      "id": "731e91bb-c8b8-5111-8d84-50732f0da9f4",
+      "name": "Request Filed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3130,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6e1d8e99-c4dc-58cd-9ad8-f006f53112dc",
+              "leftValue": "={{ $json.action !== 'mirror' && $('DemoCare Policy').first().json.voicelyPolicy.storage !== 'sheets' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8f07dfed-4449-5d64-b55c-7b48a5976592",
+      "name": "Create Request: Data Table?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2210,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.requestsTableId }}",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $('Build Request from Lead').first().json.request.request_id }}",
+            "call_id": "={{ $('Build Request from Lead').first().json.request.call_id }}",
+            "event_id": "={{ $('Build Request from Lead').first().json.request.event_id }}",
+            "request_type": "={{ $('Build Request from Lead').first().json.request.request_type }}",
+            "patient_name": "={{ $('Build Request from Lead').first().json.request.patient_name }}",
+            "phone": "={{ $('Build Request from Lead').first().json.request.phone }}",
+            "email": "={{ $('Build Request from Lead').first().json.request.email }}",
+            "doctor_name": "={{ $('Build Request from Lead').first().json.request.doctor_name }}",
+            "requested_date": "={{ $('Build Request from Lead').first().json.request.requested_date }}",
+            "requested_time": "={{ $('Build Request from Lead').first().json.request.requested_time }}",
+            "appointment_reference": "={{ $('Build Request from Lead').first().json.request.appointment_reference }}",
+            "notes": "={{ $('Build Request from Lead').first().json.request.notes }}",
+            "status": "={{ $('Build Request from Lead').first().json.request.status }}",
+            "notification": "={{ $('Build Request from Lead').first().json.request.notification }}",
+            "created_at": "={{ $('Build Request from Lead').first().json.request.created_at }}"
+          }
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "call_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Build Request from Lead').first().json.request.call_id }}"
+            }
+          ]
+        }
+      },
+      "id": "b17d4ffc-3fc4-5d98-8582-e2a32b6728f8",
+      "name": "Create Request (Data Table)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2440,
+        -90
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f580933-4a21-592a-ac47-585bbb8d536e",
+              "leftValue": "={{ $('DemoCare Policy').first().json.voicelyPolicy.storage === 'both' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bfbb0929-740c-5c1f-a5b0-8f7b95a6a2fa",
+      "name": "Create Request: mirror to Sheet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2670,
+        -90
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.sheets.documentId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.sheets.requestsSheet }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $('Build Request from Lead').first().json.request.request_id }}",
+            "call_id": "={{ $('Build Request from Lead').first().json.request.call_id }}",
+            "event_id": "={{ $('Build Request from Lead').first().json.request.event_id }}",
+            "request_type": "={{ $('Build Request from Lead').first().json.request.request_type }}",
+            "patient_name": "={{ $('Build Request from Lead').first().json.request.patient_name }}",
+            "phone": "={{ $('Build Request from Lead').first().json.request.phone }}",
+            "email": "={{ $('Build Request from Lead').first().json.request.email }}",
+            "doctor_name": "={{ $('Build Request from Lead').first().json.request.doctor_name }}",
+            "requested_date": "={{ $('Build Request from Lead').first().json.request.requested_date }}",
+            "requested_time": "={{ $('Build Request from Lead').first().json.request.requested_time }}",
+            "appointment_reference": "={{ $('Build Request from Lead').first().json.request.appointment_reference }}",
+            "notes": "={{ $('Build Request from Lead').first().json.request.notes }}",
+            "status": "={{ $('Build Request from Lead').first().json.request.status }}",
+            "notification": "={{ $('Build Request from Lead').first().json.request.notification }}",
+            "created_at": "={{ $('Build Request from Lead').first().json.request.created_at }}"
+          },
+          "matchingColumns": [
+            "call_id"
+          ],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "call_id",
+              "displayName": "call_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "request_type",
+              "displayName": "request_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "patient_name",
+              "displayName": "patient_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "doctor_name",
+              "displayName": "doctor_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "requested_date",
+              "displayName": "requested_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "requested_time",
+              "displayName": "requested_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "appointment_reference",
+              "displayName": "appointment_reference",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "notification",
+              "displayName": "notification",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "useAppend": true
+        }
+      },
+      "id": "bb58d695-e037-5a92-9a29-9e994b12a44d",
+      "name": "Create Request (Sheet)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2900,
+        90
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev=$('Accept Voicely Event').first().json.event,pol=$('DemoCare Policy').first().json.voicelyPolicy;\nif(ev.type==='demo.audit')return [{json:{row:ev.data.projected_row,httpStatus:200,reply:{received:true}}}];\nconst S=v=>v===undefined||v===null?'':String(v).trim();\n// One log row per event. Only the signed recording LINK is kept (it expires per your retention); transcript text is not copied.\nconst d=ev.data||{},rec=d.recording||{};\nreturn [{json:{httpStatus:200,reply:{received:true},row:{event_id:ev.id,call_id:S(d.call_id),event_type:ev.type,patient_reference:'',agent_id:S(d.agent_id),\n  status:S(d.status),duration_ms:S(d.duration_ms),recording_url:S(rec.caller_url||rec.recording_url||rec.url||''),received_at:ev.created_at}}}];"
+      },
+      "id": "0f00eb88-26f0-5a67-8098-828425cfb435",
+      "name": "Build Call Log Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        520
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{httpStatus:200,reply:$('Build Call Log Row').first().json.reply}}];"
+      },
+      "id": "94589b5e-1843-5598-b588-2b67ed118e8d",
+      "name": "Call Logged",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2210,
+        520
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "025ad5f6-4d10-5a2e-a40c-afef1afa1302",
+              "leftValue": "={{ $('DemoCare Policy').first().json.voicelyPolicy.storage !== 'sheets' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "88cb803a-9a79-563b-bdd8-1ff6da8171fc",
+      "name": "Log Call Event: Data Table?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1290,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.callsTableId }}",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_id": "={{ $('Build Call Log Row').first().json.row.event_id }}",
+            "call_id": "={{ $('Build Call Log Row').first().json.row.call_id }}",
+            "event_type": "={{ $('Build Call Log Row').first().json.row.event_type }}",
+            "patient_reference": "={{ $('Build Call Log Row').first().json.row.patient_reference }}",
+            "agent_id": "={{ $('Build Call Log Row').first().json.row.agent_id }}",
+            "status": "={{ $('Build Call Log Row').first().json.row.status }}",
+            "duration_ms": "={{ $('Build Call Log Row').first().json.row.duration_ms }}",
+            "recording_url": "={{ $('Build Call Log Row').first().json.row.recording_url }}",
+            "received_at": "={{ $('Build Call Log Row').first().json.row.received_at }}"
+          }
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "event_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Build Call Log Row').first().json.row.event_id }}"
+            }
+          ]
+        }
+      },
+      "id": "524c3439-5f98-5c4e-b1a7-035b81027a52",
+      "name": "Log Call Event (Data Table)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1520,
+        430
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fdc261ae-5a23-5da7-b92e-51006d9ee20e",
+              "leftValue": "={{ $('DemoCare Policy').first().json.voicelyPolicy.storage === 'both' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0ee28611-29a2-542a-a1bd-27ed3c138384",
+      "name": "Log Call Event: mirror to Sheet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1750,
+        430
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.sheets.documentId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.sheets.callsSheet }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_id": "={{ $('Build Call Log Row').first().json.row.event_id }}",
+            "call_id": "={{ $('Build Call Log Row').first().json.row.call_id }}",
+            "event_type": "={{ $('Build Call Log Row').first().json.row.event_type }}",
+            "patient_reference": "={{ $('Build Call Log Row').first().json.row.patient_reference }}",
+            "agent_id": "={{ $('Build Call Log Row').first().json.row.agent_id }}",
+            "status": "={{ $('Build Call Log Row').first().json.row.status }}",
+            "duration_ms": "={{ $('Build Call Log Row').first().json.row.duration_ms }}",
+            "recording_url": "={{ $('Build Call Log Row').first().json.row.recording_url }}",
+            "received_at": "={{ $('Build Call Log Row').first().json.row.received_at }}"
+          },
+          "matchingColumns": [
+            "event_id"
+          ],
+          "schema": [
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "call_id",
+              "displayName": "call_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "patient_reference",
+              "displayName": "patient_reference",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "agent_id",
+              "displayName": "agent_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "duration_ms",
+              "displayName": "duration_ms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recording_url",
+              "displayName": "recording_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "useAppend": true
+        }
+      },
+      "id": "0f9098a0-c2b2-56cb-bcd2-f78d4beaafba",
+      "name": "Log Call Event (Sheet)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1980,
+        610
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "width": 1220,
+        "height": 1470,
+        "color": 6,
+        "content": "## Set up this inactive example\nInstall Voicely 0.3.0. Configure the verifier and Trigger v2 privately, then select your storage in DemoCare Policy. Use synthetic records first. This workflow disables saving execution data.\n\nUse one serialized production writer per store. See the SIP workflow setup guide for the required host configuration and recovery procedure."
+      },
+      "id": "a62111fe-47c2-5d2c-9d5d-062cf3825715",
+      "name": "Note: Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -1600
+      ]
+    },
+    {
+      "parameters": {
+        "width": 1220,
+        "height": 560,
+        "color": 1,
+        "content": "## Signed requests and events\nCreate separate Suite endpoint bindings for synchronous SIP requests and platform lifecycle events. Use the new webhook URLs and store each signing secret in its own Voicely Agents credential. Set the expected account and the service signature/body policy on both nodes. The Trigger keeps test events out of business writes. Data tables and Google Sheets still need your own configuration."
+      },
+      "id": "2999d97d-ad42-5222-a69e-49ccf7ca9ad6",
+      "name": "Note: Security",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "width": 1300,
+        "height": 260,
+        "color": 7,
+        "content": "### Ring: call start\nReplies at once with no variables, then logs `ringing` to the calls log. With caller verification ON, Voicely withholds any call-start context from the agent, so a caller ID never unlocks patient data."
+      },
+      "id": "9fdda4fe-5d85-567f-991f-627db3f76111",
+      "name": "Note: Ring",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -1600
+      ]
+    },
+    {
+      "parameters": {
+        "width": 2400,
+        "height": 330,
+        "color": 4,
+        "content": "## Verify the caller\nConfigure the demo PIN salt privately and use matching hashes in your patient store. An exact appointment and patient match gives a Boolean reply. Test with synthetic data."
+      },
+      "id": "b42e69f8-7eb5-5f2e-bf9b-784f0736034c",
+      "name": "Note: Verify",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        -1150
+      ]
+    },
+    {
+      "parameters": {
+        "width": 1900,
+        "height": 260,
+        "color": 5,
+        "content": "### Mid-call: appointment lookup\nOnly after Voicely verified the caller for this same appointment number. Returns doctor, specialty, date, time and status. Duplicate rows give `found: false` and a `lookup.data_error` row in the calls log."
+      },
+      "id": "fe9dae01-57a3-537f-b263-8bca5af117ce",
+      "name": "Note: Lookup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        -800
+      ]
+    },
+    {
+      "parameters": {
+        "width": 2400,
+        "height": 200,
+        "color": 3,
+        "content": "## Post-call work\nTrigger v2 receives SIP ended, failed and recording-ready events and optional Website Call Completed. Lead events create or complete a single record. Other lifecycle events populate the call log."
+      },
+      "id": "399dae3e-1afa-5c2c-846e-be95b23b11c0",
+      "name": "Note: After call",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "width": 1500,
+        "height": 130,
+        "color": 7,
+        "content": "## Post-call work\nTrigger v2 receives SIP ended, failed and recording-ready events and optional Website Call Completed. Lead events create or complete a single record. Other lifecycle events populate the call log."
+      },
+      "id": "73789cd7-04b9-578a-95f5-743b0318eb34",
+      "name": "Note: Call log",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        380
+      ]
+    },
+    {
+      "id": "2d62ff80-e2bf-4aff-bb53-071b645a80bf",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        6480
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "847ae31b-c57c-45a2-a207-9bb5bbada2f3",
+      "name": "Claim Next Work",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        6570
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM voicely_demo.claim_writer($1,$2)",
+        "options": {
+          "queryReplacement": "={{ [$(\"DemoCare Policy\").first().json.voicelyPolicy.writerScope, $execution.id] }}"
+        }
+      }
+    },
+    {
+      "id": "d7c39d6b-b1c4-460c-a0ee-ee939f8d559f",
+      "name": "Finish Work",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        2610
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM voicely_demo.finish_writer($1,$2::bigint,$3,true)",
+        "options": {
+          "queryReplacement": "={{ [$(\"DemoCare Policy\").first().json.voicelyPolicy.writerScope, $(\"Claim Next Work\").first().json.job_id, $execution.id] }}"
+        }
+      }
+    },
+    {
+      "id": "7d6eecf8-da2e-496f-b065-4371387c2dbd",
+      "name": "Retry Work",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        2700
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM voicely_demo.finish_writer($1,$2::bigint,$3,false)",
+        "options": {
+          "queryReplacement": "={{ [$(\"DemoCare Policy\").first().json.voicelyPolicy.writerScope, $(\"Claim Next Work\").first().json.job_id, $execution.id] }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "DemoCare Policy": {
+      "main": [
+        [
+          {
+            "node": "Claim Next Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept Voicely Event": {
+      "main": [
+        [
+          {
+            "node": "Is call completed (request)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Requests (after call): Data Table?": {
+      "main": [
+        [
+          {
+            "node": "Read Requests (after call) (Data Table)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Requests (after call) (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Requests (after call) (Data Table)": {
+      "main": [
+        [
+          {
+            "node": "Collect Requests (after call)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Requests (after call) (Sheet)": {
+      "main": [
+        [
+          {
+            "node": "Collect Requests (after call)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is call completed (request)?": {
+      "main": [
+        [
+          {
+            "node": "Read Requests (after call): Data Table?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Call Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Requests (after call)": {
+      "main": [
+        [
+          {
+            "node": "Build Request from Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Request from Lead": {
+      "main": [
+        [
+          {
+            "node": "New request needed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Request: Data Table?": {
+      "main": [
+        [
+          {
+            "node": "Create Request (Data Table)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Request (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Request (Data Table)": {
+      "main": [
+        [
+          {
+            "node": "Create Request: mirror to Sheet?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Request: mirror to Sheet?": {
+      "main": [
+        [
+          {
+            "node": "Create Request (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Request Filed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Request (Sheet)": {
+      "main": [
+        [
+          {
+            "node": "Request Filed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New request needed?": {
+      "main": [
+        [
+          {
+            "node": "Create Request: Data Table?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Request Filed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Call Event: Data Table?": {
+      "main": [
+        [
+          {
+            "node": "Log Call Event (Data Table)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Call Event (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Call Event (Data Table)": {
+      "main": [
+        [
+          {
+            "node": "Log Call Event: mirror to Sheet?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Call Event: mirror to Sheet?": {
+      "main": [
+        [
+          {
+            "node": "Log Call Event (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call Logged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Call Event (Sheet)": {
+      "main": [
+        [
+          {
+            "node": "Call Logged",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Call Log Row": {
+      "main": [
+        [
+          {
+            "node": "Log Call Event: Data Table?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "DemoCare Policy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Next Work": {
+      "main": [
+        [
+          {
+            "node": "Accept Voicely Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Filed": {
+      "main": [
+        [
+          {
+            "node": "Finish Work",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Logged": {
+      "main": [
+        [
+          {
+            "node": "Finish Work",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "pinData": {}
+}

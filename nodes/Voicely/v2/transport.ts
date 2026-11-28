@@ -64,6 +64,7 @@ export async function request(
 	context: Context,
 	route: string,
 	options: Partial<IHttpRequestOptions> = {},
+	publicErrors?: Readonly<Record<string, string>>,
 ): Promise<Reply> {
 	const signal =
 		'getExecutionCancelSignal' in context ? context.getExecutionCancelSignal() : undefined;
@@ -83,6 +84,7 @@ export async function request(
 			'voicelySuiteApi',
 			{
 				...options,
+				...(publicErrors ? { ignoreHttpStatusErrors: true } : {}),
 				url: origin + route,
 				method: options.method ?? 'GET',
 				returnFullResponse: true,
@@ -92,7 +94,11 @@ export async function request(
 			},
 		)) as Reply;
 		if (response.statusCode < 200 || response.statusCode >= 300) {
-			responseCode = route === '/v1/speech-to-text' ? knownSttCode(response.body) : undefined;
+						if (publicErrors) {
+				const value = typeof response.body === 'string' ? JSON.parse(response.body) : response.body;
+				const code = (value as { detail?: { code?: unknown } } | null)?.detail?.code;
+				if (typeof code === 'string' && Object.hasOwn(publicErrors, code)) responseCode = code;
+			} else if (route === '/v1/speech-to-text') responseCode = knownSttCode(response.body);
 			throw Error('request_failed');
 		}
 		if (options.encoding !== 'arraybuffer' && typeof response.body === 'string')
@@ -102,7 +108,7 @@ export async function request(
 		// Helper errors may contain Authorization, multipart data or URLs. Never expose them.
 		throw new NodeOperationError(
 			context.getNode(),
-			responseCode ? sttResponseMessages[responseCode] : 'Voicely request could not complete',
+			responseCode ? (publicErrors ?? sttResponseMessages)[responseCode] : 'Voicely request could not complete',
 			{
 				description:
 					'No automatic retry was made. Reuse the same operation identity to check an uncertain request.',

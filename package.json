@@ -1,6 +1,6 @@
 {
   "name": "@voicelystudio/n8n-nodes-voicely",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Voicely speech, transcription, voice management and agent automation for n8n workflows",
   "license": "MIT",
   "homepage": "https://tryvoicely.com/integrations/n8n",
@@ -32,7 +32,8 @@
     "dist/nodes",
     "migration",
     "CHANGELOG.md",
-    "examples/studio-v2-model-language-voice-discovery.json"
+    "examples/studio-v2-model-language-voice-discovery.json",
+    "examples/sip-v03"
   ],
   "publishConfig": {
     "access": "public"

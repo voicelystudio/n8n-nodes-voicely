@@ -1,6 +1,6 @@
 # Voicely Studio and Agents for n8n
 
-**Verified n8n community node.** Find it in the official n8n integrations directory: [n8n.io/integrations/voicely](https://n8n.io/integrations/voicely/)
+**Voicely for n8n, version 0.3.0.** See the official integration listing: [n8n.io/integrations/voicely](https://n8n.io/integrations/voicely/)
 
 Create speech, transcribe recordings, convert voices, and connect Voicely Calling Agents to business workflows.
 
@@ -9,15 +9,15 @@ Create speech, transcribe recordings, convert voices, and connect Voicely Callin
 | Node | What it does |
 | --- | --- |
 | **Voicely Studio** | Model discovery and Speech/Voice resources handle HTTP TTS, STT, STS and consented voice profiles. Agent, Call, Delivery, Subscription and Tool resources handle discovery, permitted call details, tool registration and automation events. Audio output remains binary data. |
-| **Voicely Agents Trigger** | Receive authenticated, signed completed-call events for post-call workflows. |
+| **Voicely Agents Trigger** | Receive signed SIP lifecycle, Website Calling and platform events. The original trigger version still receives completed-call events. |
 
 [Voicely on the official n8n integrations directory](https://n8n.io/integrations/voicely/) · [Voicely integration guide](https://tryvoicely.com/integrations/n8n) · [Account and API access](https://tryvoicely.com/api-access)
 
 ## Installation and upgrades
 
-For a self-hosted n8n instance, install `@voicelystudio/n8n-nodes-voicely` from **Settings → Community nodes**, following your administrator's package policy. n8n Cloud availability follows n8n's review and release process. Version 0.2.1 is the current n8n-verified release, listed in the [official n8n integrations directory](https://n8n.io/integrations/voicely/).
+For a self-hosted n8n instance, install `@voicelystudio/n8n-nodes-voicely` from **Settings → Community nodes**, following your administrator's package policy. n8n Cloud availability follows n8n's review and release process. Use the [official n8n integrations directory](https://n8n.io/integrations/voicely/) to check which version is available for your instance.
 
-Version 0.2.0 retains the original `voicely` node identity. Saved node version 1 workflows keep their original operations, **Voicely API** credentials and service URLs. Fresh Studio nodes use node version 2. Package version 0.2.1 and Studio node version 2 are different version numbers. Updating the package does not convert workflows, move credentials between hosts or transfer balances.
+Version 0.3.0 retains the original `voicely` node identity. Saved node version 1 workflows keep their original operations, **Voicely API** credentials and service URLs. Fresh Studio nodes use node version 2. Package version 0.3.0 includes Studio node versions 1 and 2. Updating the package does not convert workflows, move credentials between hosts or transfer balances.
 
 ## Credentials
 
@@ -79,7 +79,7 @@ Register typed tools through **Voicely Studio → Tool** with input/result schem
 
 Publish/activate the business workflow for its persistent production webhook URL. Keep the examples inactive until you have selected your own credentials, table and tool configuration. Use synthetic data for initial tests.
 
-## Completed-call Trigger
+## Completed-call Trigger (type version 1)
 
 1. Add **Voicely Agents Trigger**, select your Agents credential and choose an agent.
 2. Ensure n8n generates a **public HTTPS callback URL**. A localhost editor tunnel alone is not a reachable callback.
@@ -99,7 +99,7 @@ Speech operations expose an operation identity. Reuse it only for the same inten
 
 The [workflow converter](migration/index.html) runs locally in your browser when served as static files. It reviews supported speech/voice mappings and produces a new inactive workflow; it does not upload your file or request a key. Map actual Voicely voice/model IDs, bind credentials privately, review the report and test before activation. Dynamic mappings require account-side configuration. It does not transfer private voices, balances or third-party permissions, and it is not a universal credential scrubber. Review custom code and linked workflows separately.
 
-The npm package includes the model-language-voice discovery example and the migration utility. Other workflow examples are available in this GitHub repository.
+The npm package includes the model-language-voice discovery example, the SIP templates and the migration utility. Other workflow examples are available in this GitHub repository.
 
 ## Upgrading workflows created with package 0.2.0
 
@@ -112,6 +112,35 @@ Call `upgradeV020Workflow(exportedWorkflow)` from a local module importing that 
 Old Studio/Trigger saved optional values have an execution-time fallback while the new Options field is absent. Explicit Options values take precedence, including zero and false. Migrate exported 0.2.0 workflows before editing/resaving them: editor normalization may drop unrepresented legacy fields. Never upgrade V1 to V2 by merely changing its version number.
 
 A credential-free [Agent catalog example](examples/studio-v2-agent-catalog.json) shows the consolidated resource and requires an explicit Agents credential selection before execution.
+
+## SIP and platform events in 0.3.0
+
+Use **Voicely Agents Trigger** type version 2 for SIP Call Started, Call Connected, Call Ended, Call Failed, Recording Ready, Website Call Completed, and the Suite speech and voice events. Call Started means Voicely admitted the call. Call Connected means the SIP destination answered. Type version 1 keeps its automatic agent subscription and legacy completed-call event.
+
+For version 2, create a Voicely platform webhook endpoint using the Trigger’s production HTTPS URL and select the events on both sides. Enter the endpoint ID, the service user ID from the signed envelope, the signature window in milliseconds and body byte limit in n8n. Put the endpoint signing secret in a Voicely Agents API credential with permission to read the endpoint. For a disposable test listener, use a separate endpoint for the displayed test URL. The endpoint lifecycle is managed in Voicely. Repeated deliveries carry the same event ID. Use it to dedupe downstream writes. When migrating an existing completed-call follow-up, keep one active workflow for that action or dedupe the shared action by call ID.
+
+Agent, exact E.164 called number, and direction filters combine with AND. A called-number filter requires the endpoint’s phone-number sharing permission and an event that contains the admitted DID. Leave DID and direction filters empty when subscribing to platform events without these fields.
+
+## SIP workflow operations
+
+- **List SIP Calls** returns calls and a next cursor. **Get SIP Call** retrieves the current status and any authorized artifacts for one call ID.
+- **Make a SIP Call** submits an E.164 destination through an owned outbound route. An accepted response carries a call ID. Get the status with **Get SIP Call** or follow lifecycle events for connection and completion. Map **Idempotency Key** to a durable business operation ID, such as the ID of an outbound-call request in your CRM. Reuse the same ID and request when retrying an uncertain acceptance, including after an n8n workflow retry starts a new execution. Create a fresh business operation ID for a deliberate second call. Blank keys are refused.
+- **Verify SIP Webhook Request** uses the core Webhook’s Raw Body binary and signing headers. Give it the expected account and the ring, lookup or lifecycle events it accepts. Store its signing secret in the Voicely Agents credential.
+- **Build Lookup Response** projects the matched record using caller-safe field names and validated Boolean, number and string values. **Build Verification Response** takes the Boolean result of your caller check. Set the response budget from the Voicely lookup policy. Return the compact result with the core Respond to Webhook node.
+- **Test Call Workflow** evaluates synthetic lookup, verification and lifecycle fixtures locally and returns a reason and elapsed time for each case.
+
+The [DemoMart, DemoCare and Test Call workflows](examples/sip-v03/) include setup instructions. DemoMart and DemoCare handle ring and lookup on the synchronous Webhook path. A separate signed lifecycle webhook queues post-call writes.
+
+- [DemoMart order status phone agent](https://tryvoicely.com/integrations/n8n/templates/ai-phone-agent-order-status)
+- [DemoCare clinic receptionist](https://tryvoicely.com/integrations/n8n/templates/ai-receptionist-appointments)
+
+## Transcription, saved voices and usage
+
+**Submit Transcription Job** sends an audio binary and language to the asynchronous service. Poll **Get Transcription Job** until the state is terminal. Use **Fetch Transcription Result** for a completed job. This workflow uses the returned job ID throughout. **Speech to Text** retains the synchronous path.
+
+In **Text to Speech** and **Speech to Speech**, choose **Saved Voice Profile** to find your approved profile by name or enter its stable voice ID. For generation with an owned profile, use HTTP and the Suite speech model selection. The stock Model selection uses the canonical stock catalog. Owned profiles are checked before generation or conversion.
+
+**Get Account Usage** reads balances and available receipts through the authenticated Suite endpoint. Map an operation ID and kind or an STT job ID when fetching a specific receipt. Webhook endpoint reads, test dispatch, delivery listing and redelivery use the matching automation scopes and the Studio API credential.
 
 ## Development and license
 

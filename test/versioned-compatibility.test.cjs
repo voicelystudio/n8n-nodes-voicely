@@ -35,7 +35,7 @@ test('legacy behavior and credentials match the verified v0.1.1 source, apart fr
 test('one same-name package registers exactly one Studio regular node and its Trigger with no duplicate legacy node', () => {
  const manifest = require('../package.json');
  assert.equal(manifest.name,'@voicelystudio/n8n-nodes-voicely');
- assert.equal(manifest.version,'0.2.1');
+ assert.equal(manifest.version,'0.3.0');
  assert.notEqual(manifest.private,true);
  assert.equal(manifest.n8n.nodes.length,2);
  const names=manifest.n8n.nodes.map(file=>{

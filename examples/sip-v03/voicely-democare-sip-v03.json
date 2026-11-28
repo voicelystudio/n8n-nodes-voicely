@@ -1,0 +1,1709 @@
+{
+  "name": "DemoCare SIP Agent for Voicely 0.3.0",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "voicely-democare-phone-v03",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "255be5b1-fc4c-55e3-be82-2a04e5c39b67",
+      "name": "Voicely Phone Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -840,
+        -160
+      ],
+      "webhookId": "17567bde-2db5-54ed-a69a-aa7b690b9c65"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "includeOtherFields": true,
+        "options": {
+          "stripBinary": false
+        },
+        "jsonOutput": "{\n  \"voicelyPolicy\": {\n    \"storage\": \"both\",\n    \"appointmentsTableId\": \"SELECT_CLINIC_APPOINTMENTS_TABLE_ID\",\n    \"patientsTableId\": \"SELECT_CLINIC_PATIENTS_TABLE_ID\",\n    \"requestsTableId\": \"SELECT_CLINIC_REQUESTS_TABLE_ID\",\n    \"callsTableId\": \"SELECT_CLINIC_CALLS_TABLE_ID\",\n    \"sheets\": {\n      \"documentId\": \"SELECT_GOOGLE_SPREADSHEET_ID\",\n      \"appointmentsSheet\": \"appointments\",\n      \"patientsSheet\": \"patients\",\n      \"requestsSheet\": \"requests\",\n      \"callsSheet\": \"calls\"\n    },\n    \"pinSalt\": \"SET_A_LONG_RANDOM_PIN_SALT\",\n    \"clinicName\": \"DemoCare Family Clinic\",\n    \"lookupResponseBytes\": 8192,\n    \"lookupFields\": {\n      \"doctor\": \"string\",\n      \"specialty\": \"string\",\n      \"appointment_date\": \"string\",\n      \"appointment_time\": \"string\",\n      \"status\": \"string\"\n    },\n    \"writerScope\": \"SET_UNIQUE_DEMOCARE_SCOPE\",\n    \"writerWorkflowId\": \"SELECT_DEMOCARE_WRITER_WORKFLOW_ID\"\n  }\n}"
+      },
+      "id": "87df5aef-c95a-594f-87ed-79da868e29fa",
+      "name": "DemoCare Policy",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({ event: $json.event ?? $json }) }}",
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "667f614b-c144-5d31-8660-9fd1d03597de",
+      "name": "Accept Voicely Event",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -60,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{httpStatus:401,reply:{error:'webhook_authentication_refused'}}}];"
+      },
+      "id": "160f8385-39dc-54d8-aa22-059f2a139521",
+      "name": "Authentication Refused",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        240
+      ],
+      "onError": "stopWorkflow"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify($json.reply) }}",
+        "options": {
+          "responseCode": "={{ $json.httpStatus }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "content-type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "cfc8c709-79ec-5f4e-93bc-921c619641b0",
+      "name": "Reply to Voicely",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        4300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a4fdf8ad-c468-51d4-a545-be1c7cc47701",
+              "leftValue": "={{ $('Accept Voicely Event').first().json.event.type === 'telephony.call.start' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "38e12feb-7de9-5278-b008-ab804a83faca",
+      "name": "Is call start (ring)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        -1300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ad67398a-653a-5fef-954b-c9cbcd1f3065",
+              "leftValue": "={{ $('Accept Voicely Event').first().json.event.type === 'telephony.call.lookup' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fdc77d76-522c-5e62-a9f1-a24bc875fbde",
+      "name": "Is call lookup (mid-call)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        -800
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "998af99b-521e-531d-921d-a3829fc37897",
+              "leftValue": "={{ $('Accept Voicely Event').first().json.event.data.action === 'verify' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1eaba86f-ed18-58f2-be96-1b581c3dee07",
+      "name": "Is verify (caller check)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1060,
+        -800
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev=$('Accept Voicely Event').first().json.event,pol=$('DemoCare Policy').first().json.voicelyPolicy;\nconst S=v=>v===undefined||v===null?'':String(v).trim();\n// Ring time. DemoCare turns caller verification ON, and then Voicely does not give the call-start reply to the agent at all\n// so this lane returns NO patient context: a phone number is never proof of identity anyway.\n// It only logs that a call started.\nconst d=ev.data||{};\nreturn [{json:{httpStatus:200,reply:{variables:{}},row:{event_id:ev.id,call_id:S(d.call_id),event_type:ev.type,patient_reference:'',\n  agent_id:S(d.agent_id),status:'ringing',duration_ms:'',recording_url:'',received_at:ev.created_at}}}];"
+      },
+      "id": "74490d00-dc37-5ffc-b65c-de127cfa5609",
+      "name": "Build Ring Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        -1300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify($json.reply) }}",
+        "options": {
+          "responseCode": "={{ $json.httpStatus }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "content-type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "b3181be2-b149-59a9-a70e-3594debd9a18",
+      "name": "Reply at Ring",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1290,
+        -1300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev=$('Accept Voicely Event').first().json.event,pol=$('DemoCare Policy').first().json.voicelyPolicy;\nconst S=v=>v===undefined||v===null?'':String(v).trim();\n// Callers say \"2101\", \"APT 2101\", \"apt-2101\"... all mean APT-2101 (DemoCare references are APT- + 4 digits).\nconst apt=v=>{const m=/^(?:APT)?(\\d{4})$/.exec(S(v).toUpperCase().replace(/[\\s_.\\-]+/g,''));return m?'APT-'+m[1]:'__invalid__';};\n// The PIN the caller spoke is hashed HERE (SHA-256 of pinSalt + \":\" + digits) and the raw value goes no further in the\n// workflow: the comparison, the calls log and the reply only ever see the hash or true/false. Pure JavaScript (no module).\n const K=new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);\n const sha256=msg=>{const l=msg.length,n=((l+9+63)>>6)<<6,b=new Uint8Array(n);b.set(msg);b[l]=0x80;const bits=l*8;\n  for(let i=0;i<8;i++)b[n-1-i]=Math.floor(bits/2**(8*i))&255;\n  const H=new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]),W=new Uint32Array(64);\n  const r=(x,s)=>(x>>>s)|(x<<(32-s));\n  for(let o=0;o<n;o+=64){for(let i=0;i<16;i++)W[i]=(b[o+4*i]<<24)|(b[o+4*i+1]<<16)|(b[o+4*i+2]<<8)|b[o+4*i+3];\n   for(let i=16;i<64;i++){const s0=r(W[i-15],7)^r(W[i-15],18)^(W[i-15]>>>3),s1=r(W[i-2],17)^r(W[i-2],19)^(W[i-2]>>>10);W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0;}\n   let [a,bb,c,d,e,f,g,h]=H;\n   for(let i=0;i<64;i++){const S1=r(e,6)^r(e,11)^r(e,25),ch=(e&f)^(~e&g),t1=(h+S1+ch+K[i]+W[i])>>>0,S0=r(a,2)^r(a,13)^r(a,22),mj=(a&bb)^(a&c)^(bb&c),t2=(S0+mj)>>>0;\n    h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=bb;bb=a;a=(t1+t2)>>>0;}\n   H[0]+=a;H[1]+=bb;H[2]+=c;H[3]+=d;H[4]+=e;H[5]+=f;H[6]+=g;H[7]+=h;}\n  const out=new Uint8Array(32);for(let i=0;i<8;i++){out[4*i]=H[i]>>>24;out[4*i+1]=(H[i]>>>16)&255;out[4*i+2]=(H[i]>>>8)&255;out[4*i+3]=H[i]&255;}return out;};\n\nif(typeof pol.pinSalt!=='string'||pol.pinSalt.length<16||pol.pinSalt.startsWith('SET_'))throw Error('democare_pin_salt_not_configured');\nconst d=ev.data||{},pin=S(d.verification&&d.verification.pin).replace(/\\D/g,'');\nconst hex=pin?Array.from(sha256(Uint8Array.from(Buffer.from(pol.pinSalt+':'+pin,'utf8'))),x=>x.toString(16).padStart(2,'0')).join(''):'';\nreturn [{json:{appointment_id:apt(d.reference),pin_hash:hex}}];"
+      },
+      "id": "eabb4925-a221-55e6-8cdc-3de277273917",
+      "name": "Normalize Verify Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1290,
+        -950
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9b8e1686-b430-57b9-ba66-dc8ff1f892a9",
+              "leftValue": "={{ $('DemoCare Policy').first().json.voicelyPolicy.storage !== 'sheets' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "65dd03a0-5db7-5926-bd45-081b95c9f9ce",
+      "name": "Read Appointment (verify): Data Table?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1520,
+        -950
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.appointmentsTableId }}",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "appointment_id",
+              "keyValue": "={{ $('Normalize Verify Request').first().json.appointment_id }}"
+            }
+          ]
+        },
+        "limit": 3
+      },
+      "id": "50dc1d4b-6cb8-5af7-a161-a0c053a030f5",
+      "name": "Read Appointment (verify) (Data Table)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1750,
+        -1040
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.sheets.documentId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.sheets.appointmentsSheet }}",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "appointment_id",
+              "lookupValue": "={{ $('Normalize Verify Request').first().json.appointment_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "78ae9240-4a24-5272-a753-2cbde82ab4a3",
+      "name": "Read Appointment (verify) (Sheet)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1750,
+        -860
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Data Table or Sheet rows, whichever store the policy reads from. Always ONE item, so the lane continues on 0 rows.\nconst rows=$input.all().map(i=>i.json).filter(r=>r&&Object.keys(r).length>0);\nreturn [{json:{rows}}];"
+      },
+      "id": "53c6466f-4575-5a1a-a6b9-14527228b20c",
+      "name": "Collect Appointment (verify)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        -950
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f01147e6-7f0b-57c1-8aeb-7f4767b77ef2",
+              "leftValue": "={{ $('DemoCare Policy').first().json.voicelyPolicy.storage !== 'sheets' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7e4bfb2c-0b2a-521e-9ce7-2f791d204ee5",
+      "name": "Read Patient (verify): Data Table?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2210,
+        -950
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.patientsTableId }}",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "patient_id",
+              "keyValue": "={{ ($('Collect Appointment (verify)').first().json.rows.length===1 ? String($('Collect Appointment (verify)').first().json.rows[0].patient_id||'').trim() : '') || '__none__' }}"
+            }
+          ]
+        },
+        "limit": 3
+      },
+      "id": "f36ca360-3712-5742-9e53-8ac7290f4842",
+      "name": "Read Patient (verify) (Data Table)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2440,
+        -1040
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.sheets.documentId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.sheets.patientsSheet }}",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "patient_id",
+              "lookupValue": "={{ ($('Collect Appointment (verify)').first().json.rows.length===1 ? String($('Collect Appointment (verify)').first().json.rows[0].patient_id||'').trim() : '') || '__none__' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9c5baf90-8152-52d7-bd7f-3e85296fddfd",
+      "name": "Read Patient (verify) (Sheet)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2440,
+        -860
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Data Table or Sheet rows, whichever store the policy reads from. Always ONE item, so the lane continues on 0 rows.\nconst rows=$input.all().map(i=>i.json).filter(r=>r&&Object.keys(r).length>0);\nreturn [{json:{rows}}];"
+      },
+      "id": "392b6bfa-f7ee-58e6-b432-ddd5b2111b43",
+      "name": "Collect Patient (verify)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2670,
+        -950
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev=$('Accept Voicely Event').first().json.event,pol=$('DemoCare Policy').first().json.voicelyPolicy;\nconst S=v=>v===undefined||v===null?'':String(v).trim();\n// EXACT match only: one appointment, one patient, and the stored pin_hash equals the hash of what the caller said.\n// Anything else (unknown appointment, wrong PIN, duplicate rows) is verified:false. The reply carries NOTHING else, so the\n// caller never learns whether the appointment exists. Voicely counts attempts and applies your on-fail policy.\nconst want=$('Normalize Verify Request').first().json,apts=$('Collect Appointment (verify)').first().json.rows.filter(r=>S(r.appointment_id)===want.appointment_id);\nconst pats=$input.first().json.rows.filter(r=>apts.length===1&&S(r.patient_id)===S(apts[0].patient_id));\nconst eq=(a,b)=>{if(a.length!==64||b.length!==64)return false;let x=0;for(let i=0;i<64;i++)x|=a.charCodeAt(i)^b.charCodeAt(i);return x===0;};\nconst dup=apts.length>1||pats.length>1;\nconst ok=!dup&&apts.length===1&&pats.length===1&&want.pin_hash!==''&&eq(S(pats[0].pin_hash).toLowerCase(),want.pin_hash);\nconst d=ev.data||{};\nreturn [{json:{httpStatus:200,reply:{result:{verified:ok}},row:{event_id:ev.id,call_id:S(d.call_id),event_type:'verify.result',\n  patient_reference:want.appointment_id==='__invalid__'?'':want.appointment_id,agent_id:S(d.agent_id),\n  status:dup?'data_error_duplicate_rows':ok?'verified':'not_verified',duration_ms:'',recording_url:'',received_at:ev.created_at}}}];"
+      },
+      "id": "a793e084-428e-571c-ad6d-c66c47753d16",
+      "name": "Decide Verification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2900,
+        -950
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "content-type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "8cb5c147-cfa2-5c2b-b859-51d477257c76",
+      "name": "Reply (verify)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        3370,
+        -1030
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev=$('Accept Voicely Event').first().json.event,pol=$('DemoCare Policy').first().json.voicelyPolicy;\nconst S=v=>v===undefined||v===null?'':String(v).trim();\n// Callers say \"2101\", \"APT 2101\", \"apt-2101\"... all mean APT-2101 (DemoCare references are APT- + 4 digits).\nconst apt=v=>{const m=/^(?:APT)?(\\d{4})$/.exec(S(v).toUpperCase().replace(/[\\s_.\\-]+/g,''));return m?'APT-'+m[1]:'__invalid__';};\n// Voicely only sends this AFTER verify_caller returned verified for this same reference in this call (Voicely enforces it,\n// and sends the exact reference that was verified).\nreturn [{json:{appointment_id:apt((ev.data||{}).reference)}}];"
+      },
+      "id": "be07cb44-6f85-59bb-82b2-33cbec442834",
+      "name": "Normalize Lookup Reference",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1290,
+        -600
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b0b734bf-2056-5a12-a903-8817c9720e9a",
+              "leftValue": "={{ $('DemoCare Policy').first().json.voicelyPolicy.storage !== 'sheets' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0bff7c91-7354-54ee-b0a0-8865a41f8f15",
+      "name": "Read Appointment (lookup): Data Table?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1520,
+        -600
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.appointmentsTableId }}",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "appointment_id",
+              "keyValue": "={{ $('Normalize Lookup Reference').first().json.appointment_id }}"
+            }
+          ]
+        },
+        "limit": 3
+      },
+      "id": "1ee0205f-1f2b-5df2-b6c2-59c4f1c586c7",
+      "name": "Read Appointment (lookup) (Data Table)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1750,
+        -690
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.sheets.documentId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('DemoCare Policy').first().json.voicelyPolicy.sheets.appointmentsSheet }}",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "appointment_id",
+              "lookupValue": "={{ $('Normalize Lookup Reference').first().json.appointment_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "644744f9-e36d-559b-a8fa-cea845ae5120",
+      "name": "Read Appointment (lookup) (Sheet)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1750,
+        -510
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Data Table or Sheet rows, whichever store the policy reads from. Always ONE item, so the lane continues on 0 rows.\nconst rows=$input.all().map(i=>i.json).filter(r=>r&&Object.keys(r).length>0);\nreturn [{json:{rows}}];"
+      },
+      "id": "a98e8699-56d1-5bcd-96be-a72f6827b798",
+      "name": "Collect Appointment (lookup)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        -600
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev=$('Accept Voicely Event').first().json.event,pol=$('DemoCare Policy').first().json.voicelyPolicy;\nconst S=v=>v===undefined||v===null?'':String(v).trim();\n// FORMAT FOR VOICELY (keep this node if you swap the data source). Explicit caller-safe projection: ONLY these fields.\n// Patient name, phone, email and the PIN hash are never returned. Set the SAME names as \"Shared with the agent\" fields\n// on the DemoCare Receptionist agent in Voicely (all Text).\nconst want=$('Normalize Lookup Reference').first().json.appointment_id;\nconst rows=$input.first().json.rows.filter(r=>S(r.appointment_id)===want);\nif(rows.length>1)return [{json:{httpStatus:200,reply:{result:{found:false}},data_error:'duplicate_appointment_rows',duplicate_rows:rows.length,appointment_id:want}}];\nif(rows.length!==1)return [{json:{httpStatus:200,reply:{result:{found:false}}}}];\nconst r=rows[0],map={doctor:'doctor_name',specialty:'specialty',appointment_date:'appointment_date',appointment_time:'appointment_time',status:'appointment_status'};\n// n8n Data Tables may store a CSV date column as a DATE and return \"2026-11-24T00:00:00.000Z\": the caller should hear the day only.\nconst day=v=>{const m=/^(\\d{4}-\\d{2}-\\d{2})T00:00:00(?:\\.000)?Z$/.exec(v);return m?m[1]:v;};\nconst result={found:true};for(const [k,col] of Object.entries(map)){const v=day(S(r[col]));if(v)result[k]=v;}\nreturn [{json:{httpStatus:200,reply:{result}}}];"
+      },
+      "id": "022edafa-1ab3-5c17-b26f-77595f45b899",
+      "name": "Format for Voicely (lookup)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2210,
+        -600
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "content-type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "977ea3a1-b6b3-56a8-a656-0a753ac06070",
+      "name": "Reply (lookup)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        3370,
+        -600
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "88c0a6ff-0ea3-5382-bb8c-a528c9273b5e",
+              "leftValue": "={{ !!$json.data_error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b95eb80f-e8b3-5784-8802-e858865d4af8",
+      "name": "Lookup data error?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2440,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev=$('Accept Voicely Event').first().json.event,pol=$('DemoCare Policy').first().json.voicelyPolicy;\nconst S=v=>v===undefined||v===null?'':String(v).trim();\nconst j=$('Format for Voicely (lookup)').first().json,d=ev.data||{};\nreturn [{json:{row:{event_id:ev.id,call_id:S(d.call_id),event_type:'lookup.data_error',patient_reference:S(j.appointment_id),agent_id:S(d.agent_id),\n  status:S(j.data_error)+' x'+S(j.duplicate_rows),duration_ms:'',recording_url:'',received_at:ev.created_at}}}];"
+      },
+      "id": "fa7eb6c0-56c3-5abd-b812-d0e2a2fece0b",
+      "name": "Build Lookup Error Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2670,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "width": 1220,
+        "height": 1470,
+        "color": 6,
+        "content": "## Set up this inactive example\nInstall Voicely 0.3.0. Configure the verifier and Trigger v2 privately, then select your storage in DemoCare Policy. Use synthetic records first. This workflow disables saving execution data.\n\nUse one serialized production writer per store. See the SIP workflow setup guide for the required host configuration and recovery procedure."
+      },
+      "id": "a62111fe-47c2-5d2c-9d5d-062cf3825715",
+      "name": "Note: Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -1600
+      ]
+    },
+    {
+      "parameters": {
+        "width": 1220,
+        "height": 560,
+        "color": 1,
+        "content": "## Signed requests and events\nCreate separate Suite endpoint bindings for synchronous SIP requests and platform lifecycle events. Use the new webhook URLs and store each signing secret in its own Voicely Agents credential. Set the expected account and the service signature/body policy on both nodes. The Trigger keeps test events out of business writes. Data tables and Google Sheets still need your own configuration."
+      },
+      "id": "2999d97d-ad42-5222-a69e-49ccf7ca9ad6",
+      "name": "Note: Security",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "width": 1300,
+        "height": 260,
+        "color": 7,
+        "content": "### Ring: call start\nReplies at once with no variables, then logs `ringing` to the calls log. With caller verification ON, Voicely withholds any call-start context from the agent, so a caller ID never unlocks patient data."
+      },
+      "id": "9fdda4fe-5d85-567f-991f-627db3f76111",
+      "name": "Note: Ring",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -1600
+      ]
+    },
+    {
+      "parameters": {
+        "width": 2400,
+        "height": 330,
+        "color": 4,
+        "content": "## Verify the caller\nConfigure the demo PIN salt privately and use matching hashes in your patient store. An exact appointment and patient match gives a Boolean reply. Test with synthetic data."
+      },
+      "id": "b42e69f8-7eb5-5f2e-bf9b-784f0736034c",
+      "name": "Note: Verify",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        -1150
+      ]
+    },
+    {
+      "parameters": {
+        "width": 1900,
+        "height": 260,
+        "color": 5,
+        "content": "### Mid-call: appointment lookup\nOnly after Voicely verified the caller for this same appointment number. Returns doctor, specialty, date, time and status. Duplicate rows give `found: false` and a `lookup.data_error` row in the calls log."
+      },
+      "id": "fe9dae01-57a3-537f-b263-8bca5af117ce",
+      "name": "Note: Lookup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        -800
+      ]
+    },
+    {
+      "parameters": {
+        "width": 2400,
+        "height": 200,
+        "color": 3,
+        "content": "## Post-call work\nTrigger v2 receives SIP ended, failed and recording-ready events and optional Website Call Completed. Lead events create or complete a single record. Other lifecycle events populate the call log."
+      },
+      "id": "399dae3e-1afa-5c2c-846e-be95b23b11c0",
+      "name": "Note: After call",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "width": 1500,
+        "height": 130,
+        "color": 7,
+        "content": "## Post-call work\nTrigger v2 receives SIP ended, failed and recording-ready events and optional Website Call Completed. Lead events create or complete a single record. Other lifecycle events populate the call log."
+      },
+      "id": "73789cd7-04b9-578a-95f5-743b0318eb34",
+      "name": "Note: Call log",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sipWebhook",
+        "operation": "verify",
+        "expectedEvents": [
+          "telephony.call.start",
+          "telephony.call.lookup"
+        ],
+        "rawBodyField": "data",
+        "expectedAccountId": "",
+        "signatureWindowMs": 300000,
+        "maxBodyBytes": 262144
+      },
+      "type": "@voicelystudio/n8n-nodes-voicely.voicely",
+      "typeVersion": 2,
+      "position": [
+        -590,
+        -160
+      ],
+      "id": "7d0a20d0-0e9c-5d46-a9ea-78b88cfaab46",
+      "name": "Verify SIP Webhook Request",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "democare-lifecycle-v03",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -590,
+        160
+      ],
+      "id": "de6dcc36-a2a3-5238-a45f-74a871e18139",
+      "name": "Voicely Lifecycle Webhook",
+      "webhookId": "daa6bbdc-aa4a-56f9-ba6d-c63776d0dc0a"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{httpStatus:422,reply:{error:'sip_response_invalid'}}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3130,
+        -300
+      ],
+      "id": "3f4eddab-b6e9-52f0-a1f1-41eddf6ee67d",
+      "name": "Response Mapping Refused"
+    },
+    {
+      "parameters": {
+        "resource": "sipWebhook",
+        "operation": "lookup",
+        "maxResponseBytes": "={{ $('DemoCare Policy').first().json.voicelyPolicy.lookupResponseBytes }}",
+        "found": "={{ $json.reply.result.found }}",
+        "lookupFields": "={{ JSON.stringify($('DemoCare Policy').first().json.voicelyPolicy.lookupFields) }}",
+        "lookupRecord": "={{ JSON.stringify($json.reply.result) }}"
+      },
+      "type": "@voicelystudio/n8n-nodes-voicely.voicely",
+      "typeVersion": 2,
+      "position": [
+        3130,
+        -600
+      ],
+      "id": "f2761ffa-1379-53f6-8165-fbb940ed69dc",
+      "name": "Build Lookup Response",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "sipWebhook",
+        "operation": "verification",
+        "maxResponseBytes": "={{ $('DemoCare Policy').first().json.voicelyPolicy.lookupResponseBytes }}",
+        "verified": "={{ $json.reply.result.verified }}"
+      },
+      "type": "@voicelystudio/n8n-nodes-voicely.voicely",
+      "typeVersion": 2,
+      "position": [
+        3130,
+        -1030
+      ],
+      "id": "486e7bd6-b56c-5b6f-8c6b-b99d1478ba15",
+      "name": "Build Verification Response",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "8e7a0fb8-caba-4133-ba4d-0af081e64b77",
+      "name": "Queue Build Ring Reply",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        6480
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT voicely_demo.enqueue($1,$2,$3::jsonb)",
+        "options": {
+          "queryReplacement": "={{ [$(\"DemoCare Policy\").first().json.voicelyPolicy.writerScope, 'audit:' + $json.row.event_id + ':' + $json.row.event_type, JSON.stringify({type:'demo.audit',data:{projected_row:$json.row} })] }}"
+        }
+      }
+    },
+    {
+      "id": "fab44325-27f5-45ad-b5dd-7a5d254b5e82",
+      "name": "Queue Decide Verification",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        6570
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT voicely_demo.enqueue($1,$2,$3::jsonb)",
+        "options": {
+          "queryReplacement": "={{ [$(\"DemoCare Policy\").first().json.voicelyPolicy.writerScope, 'audit:' + $json.row.event_id + ':' + $json.row.event_type, JSON.stringify({type:'demo.audit',data:{projected_row:$json.row} })] }}"
+        }
+      }
+    },
+    {
+      "id": "4cf9c232-c7a1-4f92-85cc-a9ad443d7b3b",
+      "name": "Queue Build Lookup Error Row",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        6660
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT voicely_demo.enqueue($1,$2,$3::jsonb)",
+        "options": {
+          "queryReplacement": "={{ [$(\"DemoCare Policy\").first().json.voicelyPolicy.writerScope, 'audit:' + $json.row.event_id + ':' + $json.row.event_type, JSON.stringify({type:'demo.audit',data:{projected_row:$json.row} })] }}"
+        }
+      }
+    },
+    {
+      "id": "da3e67e4-4940-4b03-914e-4e11f428a4c0",
+      "name": "Lifecycle Policy",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        6750
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"voicelyPolicy\": {\n    \"storage\": \"both\",\n    \"appointmentsTableId\": \"SELECT_CLINIC_APPOINTMENTS_TABLE_ID\",\n    \"patientsTableId\": \"SELECT_CLINIC_PATIENTS_TABLE_ID\",\n    \"requestsTableId\": \"SELECT_CLINIC_REQUESTS_TABLE_ID\",\n    \"callsTableId\": \"SELECT_CLINIC_CALLS_TABLE_ID\",\n    \"sheets\": {\n      \"documentId\": \"SELECT_GOOGLE_SPREADSHEET_ID\",\n      \"appointmentsSheet\": \"appointments\",\n      \"patientsSheet\": \"patients\",\n      \"requestsSheet\": \"requests\",\n      \"callsSheet\": \"calls\"\n    },\n    \"pinSalt\": \"SET_A_LONG_RANDOM_PIN_SALT\",\n    \"clinicName\": \"DemoCare Family Clinic\",\n    \"lookupResponseBytes\": 8192,\n    \"lookupFields\": {\n      \"doctor\": \"string\",\n      \"specialty\": \"string\",\n      \"appointment_date\": \"string\",\n      \"appointment_time\": \"string\",\n      \"status\": \"string\"\n    },\n    \"writerScope\": \"SET_UNIQUE_DEMOCARE_SCOPE\",\n    \"writerWorkflowId\": \"SELECT_DEMOCARE_WRITER_WORKFLOW_ID\",\n    \"agentId\": \"SET_DEMO_AGENT_ID\"\n  }\n}",
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "e8006b12-288c-4b54-a7b5-550822c10ba9",
+      "name": "Enqueue Lifecycle Event",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        6840
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT voicely_demo.enqueue($1,$2,$3::jsonb) AS job_id",
+        "options": {
+          "queryReplacement": "={{ [$(\"Lifecycle Policy\").first().json.voicelyPolicy.writerScope, $json.event.id, JSON.stringify({id:$json.event.id,type:$json.event.type,created_at:$json.event.created_at,data:{call_id:$json.event.data.call_id,agent_id:$json.event.data.agent_id,caller_number:$json.event.data.caller_number,direction:$json.event.data.direction,status:$json.event.data.status,duration_ms:$json.event.data.duration_ms,lead:$json.event.data.lead,recording:$json.event.data.recording,transcript_included:$json.event.data.transcript_included} })] }}"
+        }
+      }
+    },
+    {
+      "id": "ab9e009f-2f11-49a3-9ed3-369f6fdbe7fb",
+      "name": "Accept Queued Delivery",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        6930
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"accepted\":true}",
+        "options": {}
+      }
+    },
+    {
+      "id": "70def80f-cbcc-4e52-9217-b3849db69d73",
+      "name": "Dispatch Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        7020
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a46e69d5-8df5-4b4e-9ee8-6a43187ebe33",
+      "name": "Dispatch Policy",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        7110
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"voicelyPolicy\": {\n    \"storage\": \"both\",\n    \"appointmentsTableId\": \"SELECT_CLINIC_APPOINTMENTS_TABLE_ID\",\n    \"patientsTableId\": \"SELECT_CLINIC_PATIENTS_TABLE_ID\",\n    \"requestsTableId\": \"SELECT_CLINIC_REQUESTS_TABLE_ID\",\n    \"callsTableId\": \"SELECT_CLINIC_CALLS_TABLE_ID\",\n    \"sheets\": {\n      \"documentId\": \"SELECT_GOOGLE_SPREADSHEET_ID\",\n      \"appointmentsSheet\": \"appointments\",\n      \"patientsSheet\": \"patients\",\n      \"requestsSheet\": \"requests\",\n      \"callsSheet\": \"calls\"\n    },\n    \"pinSalt\": \"SET_A_LONG_RANDOM_PIN_SALT\",\n    \"clinicName\": \"DemoCare Family Clinic\",\n    \"lookupResponseBytes\": 8192,\n    \"lookupFields\": {\n      \"doctor\": \"string\",\n      \"specialty\": \"string\",\n      \"appointment_date\": \"string\",\n      \"appointment_time\": \"string\",\n      \"status\": \"string\"\n    },\n    \"writerScope\": \"SET_UNIQUE_DEMOCARE_SCOPE\",\n    \"writerWorkflowId\": \"SELECT_DEMOCARE_WRITER_WORKFLOW_ID\"\n  }\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "ea033e30-3954-415a-90f9-a981235995ee",
+      "name": "Launch Writer",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        7200
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $(\"Lifecycle Policy\").first().json.voicelyPolicy.writerWorkflowId }}"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    },
+    {
+      "id": "f3cd84a3-7ba6-48fa-9891-137671a46f97",
+      "name": "Dispatch Pending Writes",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        7290
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $(\"Dispatch Policy\").first().json.voicelyPolicy.writerWorkflowId }}"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "sipWebhook",
+        "operation": "verify",
+        "expectedEvents": [
+          "telephony.call.started",
+          "telephony.call.connected",
+          "telephony.call.ended",
+          "telephony.call.failed",
+          "telephony.recording.ready",
+          "calling.call.completed"
+        ],
+        "rawBodyField": "data",
+        "expectedAccountId": "",
+        "signatureWindowMs": 300000,
+        "maxBodyBytes": 262144
+      },
+      "type": "@voicelystudio/n8n-nodes-voicely.voicely",
+      "typeVersion": 2,
+      "position": [
+        -590,
+        -160
+      ],
+      "id": "de358046-03a3-43f3-b8e8-0e141c32be9b",
+      "name": "Verify Lifecycle Webhook",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Match Demo Agent",
+      "id": "0b4b389e-e604-4a86-b085-3fdd38a63361",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f0fb5da5-d199-4b14-97bf-e007d8a3b85b",
+              "leftValue": "={{ $json.event.data.agent_id ?? '' }}",
+              "rightValue": "={{ $json.voicelyPolicy.agentId }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Ignore Other Agent",
+      "id": "fd85bc73-06e6-4a98-bdff-6082db3ebc71",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"accepted\":false,\"ignored\":true}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Voicely Phone Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify SIP Webhook Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DemoCare Policy": {
+      "main": [
+        [
+          {
+            "node": "Accept Voicely Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authentication Refused": {
+      "main": [
+        [
+          {
+            "node": "Reply to Voicely",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept Voicely Event": {
+      "main": [
+        [
+          {
+            "node": "Is call start (ring)?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Authentication Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is call start (ring)?": {
+      "main": [
+        [
+          {
+            "node": "Build Ring Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is call lookup (mid-call)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is call lookup (mid-call)?": {
+      "main": [
+        [
+          {
+            "node": "Is verify (caller check)?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Authentication Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Ring Reply": {
+      "main": [
+        [
+          {
+            "node": "Reply at Ring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Appointment (verify): Data Table?": {
+      "main": [
+        [
+          {
+            "node": "Read Appointment (verify) (Data Table)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Appointment (verify) (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Appointment (verify) (Data Table)": {
+      "main": [
+        [
+          {
+            "node": "Collect Appointment (verify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Appointment (verify) (Sheet)": {
+      "main": [
+        [
+          {
+            "node": "Collect Appointment (verify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Patient (verify): Data Table?": {
+      "main": [
+        [
+          {
+            "node": "Read Patient (verify) (Data Table)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Patient (verify) (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Patient (verify) (Data Table)": {
+      "main": [
+        [
+          {
+            "node": "Collect Patient (verify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Patient (verify) (Sheet)": {
+      "main": [
+        [
+          {
+            "node": "Collect Patient (verify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is verify (caller check)?": {
+      "main": [
+        [
+          {
+            "node": "Normalize Verify Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize Lookup Reference",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Verify Request": {
+      "main": [
+        [
+          {
+            "node": "Read Appointment (verify): Data Table?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Appointment (verify)": {
+      "main": [
+        [
+          {
+            "node": "Read Patient (verify): Data Table?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Patient (verify)": {
+      "main": [
+        [
+          {
+            "node": "Decide Verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide Verification": {
+      "main": [
+        [
+          {
+            "node": "Build Verification Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Appointment (lookup): Data Table?": {
+      "main": [
+        [
+          {
+            "node": "Read Appointment (lookup) (Data Table)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Appointment (lookup) (Sheet)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Appointment (lookup) (Data Table)": {
+      "main": [
+        [
+          {
+            "node": "Collect Appointment (lookup)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Appointment (lookup) (Sheet)": {
+      "main": [
+        [
+          {
+            "node": "Collect Appointment (lookup)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Lookup Reference": {
+      "main": [
+        [
+          {
+            "node": "Read Appointment (lookup): Data Table?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Appointment (lookup)": {
+      "main": [
+        [
+          {
+            "node": "Format for Voicely (lookup)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format for Voicely (lookup)": {
+      "main": [
+        [
+          {
+            "node": "Build Lookup Response",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Lookup data error?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup data error?": {
+      "main": [
+        [
+          {
+            "node": "Build Lookup Error Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Lookup Error Row": {
+      "main": [
+        [
+          {
+            "node": "Queue Build Lookup Error Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify SIP Webhook Request": {
+      "main": [
+        [
+          {
+            "node": "DemoCare Policy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Authentication Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Response Mapping Refused": {
+      "main": [
+        [
+          {
+            "node": "Reply to Voicely",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Lookup Response": {
+      "main": [
+        [
+          {
+            "node": "Reply (lookup)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Response Mapping Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Verification Response": {
+      "main": [
+        [
+          {
+            "node": "Reply (verify)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Response Mapping Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply at Ring": {
+      "main": [
+        [
+          {
+            "node": "Queue Build Ring Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply (verify)": {
+      "main": [
+        [
+          {
+            "node": "Queue Decide Verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lifecycle Policy": {
+      "main": [
+        [
+          {
+            "node": "Match Demo Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enqueue Lifecycle Event": {
+      "main": [
+        [
+          {
+            "node": "Accept Queued Delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispatch Schedule": {
+      "main": [
+        [
+          {
+            "node": "Dispatch Policy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept Queued Delivery": {
+      "main": [
+        [
+          {
+            "node": "Launch Writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispatch Policy": {
+      "main": [
+        [
+          {
+            "node": "Dispatch Pending Writes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Voicely Lifecycle Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify Lifecycle Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Lifecycle Webhook": {
+      "main": [
+        [
+          {
+            "node": "Lifecycle Policy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Authentication Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Demo Agent": {
+      "main": [
+        [
+          {
+            "node": "Enqueue Lifecycle Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignore Other Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "pinData": {}
+}

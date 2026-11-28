@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { automationProperties } from './automation';
+import { savedVoiceProperties, v03Properties, voiceOperations } from './v03Properties';
 import { STYLE_MODEL_IDS } from './discovery';
 const speech = { resource: ['speech'] },
 	voice = { resource: ['voice'] };
@@ -19,15 +20,20 @@ export const properties: INodeProperties[] = [
 		noDataExpression: true,
 		default: 'speech',
 		options: [
+			{ name: 'Account', value: 'account' },
 			{ name: 'Agent', value: 'agent' },
 			{ name: 'Call', value: 'call' },
 			{ name: 'Delivery', value: 'delivery' },
 			{ name: 'Language', value: 'language' },
 			{ name: 'Model', value: 'model' },
+			{ name: 'SIP Call', value: 'sipCall' },
+			{ name: 'SIP Webhook', value: 'sipWebhook' },
 			{ name: 'Speech', value: 'speech' },
 			{ name: 'Subscription', value: 'subscription' },
 			{ name: 'Tool', value: 'tool' },
+			{ name: 'Transcription Job', value: 'sttJob' },
 			{ name: 'Voice', value: 'voice' },
+			{ name: 'Webhook Endpoint', value: 'webhookEndpoint' },
 		],
 	},
 	{
@@ -394,6 +400,7 @@ export const properties: INodeProperties[] = [
 			},
 		],
 	},
+	...savedVoiceProperties,
 	{
 		displayName: 'Voice',
 		name: 'voice',
@@ -417,8 +424,9 @@ export const properties: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['speech', 'voice'],
-				operation: ['textToSpeech', 'speechToSpeech', 'get', 'delete'],
+				operation: [...voiceOperations, 'get', 'delete'],
 			},
+			hide: { voiceSource: ['owned'] },
 		},
 		modes: [
 			{
@@ -530,6 +538,7 @@ export const properties: INodeProperties[] = [
 	},
 
 	...automationProperties,
+	...v03Properties,
 	{
 		displayName: 'Options',
 		name: 'options',
