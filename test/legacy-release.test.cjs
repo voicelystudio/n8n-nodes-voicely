@@ -12,11 +12,11 @@ test('node enables native AI-tool use without disabling a verification rule', ()
 	assert.doesNotMatch(source, /eslint-disable/);
 });
 
-test('AI example wires the native voice tool to an agent and separate model without secrets', () => {
+test('AI example wires the native voice tool to an agent and leaves chat model setup to the user', () => {
 	const workflow = JSON.parse(fs.readFileSync(path.join(root, 'examples/ai-agent-voices.json'), 'utf8'));
 	const tool = workflow.nodes.find((node) => node.name === 'Voicely Voices');
 	const agent = workflow.nodes.find((node) => node.name === 'AI Agent');
-	const model = workflow.nodes.find((node) => node.name === 'Chat Model');
+	const note = workflow.nodes.find((node) => node.type === 'n8n-nodes-base.stickyNote');
 	assert.equal(workflow.active, false);
 	assert.equal(tool.type, require('../package.json').name + '.voicelyTool');
 	assert.equal(tool.parameters.resource, 'voice');
@@ -24,7 +24,9 @@ test('AI example wires the native voice tool to an agent and separate model with
 	assert.equal(tool.retryOnFail, false);
 	assert.equal(workflow.connections.Start.main[0][0].node, agent.name);
 	assert.equal(workflow.connections[tool.name].ai_tool[0][0].node, agent.name);
-	assert.equal(workflow.connections[model.name].ai_languageModel[0][0].node, agent.name);
+	assert.equal(note.parameters.content, 'Connect your own chat model here');
+	assert.deepEqual(workflow.nodes.map((node) => node.id).sort(), ['agent', 'model-note', 'start', 'voices']);
+	assert.ok(Object.values(workflow.connections).every((ports) => !Object.hasOwn(ports, 'ai_languageModel')));
 	for (const node of workflow.nodes) assert.equal(node.credentials, undefined);
 	assert.doesNotMatch(JSON.stringify(workflow), /apiKey|vly_live_|127\.0\.0\.1|n8n-dev\.tryvoicely/);
 	assert.equal(require('../package.json').version, require('../package-lock.json').version);

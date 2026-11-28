@@ -131,8 +131,10 @@ Agent, exact E.164 called number, and direction filters combine with AND. A call
 
 The [DemoMart, DemoCare and Test Call workflows](examples/sip-v03/) include setup instructions. DemoMart and DemoCare handle ring and lookup on the synchronous Webhook path. A separate signed lifecycle webhook queues post-call writes.
 
-- [DemoMart order status phone agent](https://tryvoicely.com/integrations/n8n/templates/ai-phone-agent-order-status)
+- DemoMart order status phone agent · [Setup and live demo](https://tryvoicely.com/integrations/n8n/templates/ai-phone-agent-order-status) · [Published workflow on n8n](https://n8n.io/workflows/23283-route-voicely-sip-phone-calls-and-support-tickets-with-data-tables-and-sheets/)
 - [DemoCare clinic receptionist](https://tryvoicely.com/integrations/n8n/templates/ai-receptionist-appointments)
+
+The published DemoMart workflow uses the original single-webhook setup. Use the bundled 0.3.0 examples above for the separate ingress and background writer setup.
 
 ## Transcription, saved voices and usage
 

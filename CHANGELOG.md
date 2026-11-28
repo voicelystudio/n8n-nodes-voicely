@@ -7,6 +7,7 @@
 - Add signed SIP request verification, typed lookup and verification replies, and a local synthetic Test Call Workflow.
 - Reuse approved saved voice profiles for HTTP generation and conversion. Preserve existing Studio versions, credential names and legacy Trigger workflows.
 - Include inactive DemoMart and DemoCare templates with separate synchronous and lifecycle entry points.
+- See the [Voicely n8n integration guide](https://tryvoicely.com/integrations/n8n) for setup and examples.
 
 ## 0.2.1 (2026-11-04): review corrections and workflow improvements
 

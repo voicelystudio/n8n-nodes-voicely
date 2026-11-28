@@ -20,3 +20,9 @@ Post-call projection runs in an asynchronous n8n sub-workflow. PostgreSQL permit
 A failed destination write returns the job to pending. The scheduled dispatcher retries the same logical write and completes a missing Sheets mirror using the persisted call or event identity. Keep one writer scope per set of shared write destinations. A terminated n8n process can leave a writing claim. Verify that the old execution has stopped before resetting that claim to pending. This prevents two writers from sending competing updates to a destination. Completed jobs retain their event identity for dedupe and clear the queued payload.
 
 Before putting a configured demo into use, time ring, lookup and verification during overlapping lifecycle traffic and slow Sheets calls. Compare with your Voicely budgets and verify the same ticket reference in the completed record.
+
+## Public guides and templates
+
+- [Voicely n8n integration guide](https://tryvoicely.com/integrations/n8n)
+- [Official Voicely node on n8n](https://n8n.io/integrations/voicely/)
+- [Published DemoMart workflow on n8n](https://n8n.io/workflows/23283-route-voicely-sip-phone-calls-and-support-tickets-with-data-tables-and-sheets/) uses the original single-webhook setup. The examples in this directory use the 0.3.0 setup above.
